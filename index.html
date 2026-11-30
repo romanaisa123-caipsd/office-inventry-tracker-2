@@ -36,14 +36,10 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .points li{display:flex;gap:10px;align-items:center;color:#e6eeff}
 .points li:before{content:"";width:9px;height:9px;border-radius:50%;background:#5b8cff;box-shadow:0 0 0 4px rgba(91,140,255,.25);flex:none}
 .formPane{display:grid;place-items:center;padding:28px 18px;background:var(--bg)}
-.login{width:100%;max-width:440px;background:#fff;border:1px solid var(--bd);border-radius:16px;padding:28px;box-shadow:var(--shadow)}
+.login{width:100%;max-width:420px;background:#fff;border:1px solid var(--bd);border-radius:16px;padding:28px;box-shadow:var(--shadow)}
 .login h1{margin-bottom:4px}
 .login form{display:grid;gap:14px}
 .login .mu{margin-bottom:16px}
-.demoBox{margin-top:16px;padding-top:14px;border-top:1px solid var(--bd)}
-.demoBox .mu{margin-bottom:8px}
-.demoGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.demoGrid button{font-size:13px;padding:8px 10px}
 .key{font:700 18px/1.4 ui-monospace,Consolas,monospace;padding:12px;border:2px dashed var(--blue);background:var(--sky);color:var(--navy);border-radius:10px;overflow-wrap:anywhere;user-select:all;text-align:center}
 .warn{color:var(--a)}
 header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:10px 22px;background:var(--ink);color:#fff;border-bottom:3px solid var(--blue)}
@@ -107,16 +103,6 @@ tbody tr:hover{background:#f7faff}
           <div id="lerr" class="c-r" role="alert"></div>
         </form>
         <p style="margin-top:12px"><button id="fgBtn" class="link" type="button">Forgot password?</button></p>
-        <div id="demoBox" class="demoBox">
-          <p class="mu">Quick Demo Sign-In (data is saved locally in your browser):</p>
-          <div class="demoGrid">
-            <button type="button" data-demo="admin@office.local">Demo Admin</button>
-            <button type="button" data-demo="manager@office.local">Demo Store Manager</button>
-            <button type="button" data-demo="employee@office.local">Demo Employee</button>
-            <button type="button" data-demo="supplier@office.local">Demo Supplier</button>
-          </div>
-          <p class="mu" style="margin-top:10px;margin-bottom:0">Demo password: <code>DemoPass123</code> &middot; <button id="resetDemoBtn" class="link" type="button">Reset demo data</button></p>
-        </div>
       </div>
       <div id="keyBox" hidden>
         <p class="warn"><b>Save this Recovery Key now.</b> It is shown only once. You need it if you forget the Admin password. Write it down or take a photo.</p>
@@ -200,8 +186,13 @@ function opts(list, first) { return [{v:'', t:first || 'Select...'}].concat(list
 function tag(s) { return h('span', {class:'tag c-' + (TAGC[s] || 'a')}, s); }
 
 // ---------- Client-side localStorage engine (for static hosting / GitHub Pages) ----------
-var STORAGE_KEY = 'office_inventory_tracker_db_v1';
-var SESSION_KEY = 'office_inventory_tracker_sid_v1';
+var STORAGE_KEY = 'office_inventory_tracker_db_v2';
+var SESSION_KEY = 'office_inventory_tracker_sid_v2';
+try {
+  localStorage.removeItem('office_inventory_tracker_db_v1');
+  localStorage.removeItem('office_inventory_tracker_sid_v1');
+} catch (e) {}
+var PBKDF_ROUNDS = 200000;
 var ABS_SEC = 8 * 60 * 60;
 var IDLE_SEC = 30 * 60;
 var MAX_FAILS = 5;
@@ -227,25 +218,31 @@ function parseId(val, prefix) {
 }
 function randHex(bytes) {
   var a = new Uint8Array(bytes);
-  if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a);
-  else for (var i = 0; i < bytes; i++) a[i] = Math.floor(Math.random() * 256);
+  window.crypto.getRandomValues(a);
   return Array.from(a, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
 }
-async function sha256Hex(text) {
-  if (window.crypto && window.crypto.subtle && window.TextEncoder) {
-    var buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-  }
-  // Fallback FNV-1a mix for non-secure contexts
-  var h1 = 0x811c9dc5, h2 = 0x811c9dc5;
-  for (var i = 0; i < text.length; i++) {
-    var c = text.charCodeAt(i);
-    h1 ^= c; h1 = Math.imul(h1, 0x01000193);
-    h2 ^= (c + i); h2 = Math.imul(h2, 0x01000193);
-  }
-  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+function hexToBytes(hex) {
+  var out = new Uint8Array(hex.length / 2);
+  for (var i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return out;
 }
-async function hashPw(pw, salt) { return sha256Hex(salt + ':' + pw); }
+function bytesToHex(buf) {
+  return Array.from(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+async function sha256Hex(text) {
+  if (!window.crypto || !window.crypto.subtle) fail('HTTPS or localhost is required for secure sign-in');
+  var buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return bytesToHex(buf);
+}
+async function hashPw(pw, saltHex) {
+  if (!window.crypto || !window.crypto.subtle) fail('HTTPS or localhost is required for secure sign-in');
+  var keyMat = await window.crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  var bits = await window.crypto.subtle.deriveBits(
+    { name:'PBKDF2', salt:hexToBytes(saltHex), iterations:PBKDF_ROUNDS, hash:'SHA-256' },
+    keyMat, 256
+  );
+  return bytesToHex(bits);
+}
 function checkPw(p) {
   if (p.length < 10 || p.length > 128 || !/[a-z]/.test(p) || !/[A-Z]/.test(p) || !/[0-9]/.test(p)) {
     fail('Password needs 10+ characters with upper case, lower case and a number');
@@ -278,64 +275,10 @@ function vPick(v, options, label) {
   return v;
 }
 
+var INITIAL_DB = {"users":[{"id":1,"name":"romana mariyam","email":"romanaisa123@gmail.com","role":"Admin","supplier":"","hash":"f6de3beb40d80f42ce5da67688e1f0558514c3901b75cbc6e23a418c9c3d2802","salt":"e862cad411eef787e9bff32cc520112b","active":1,"created":"2026-11-26 20:53:34"},{"id":2,"name":"bilal abbas","email":"romijulliet786@gmail.com","role":"Supplier","supplier":"furniture mart","hash":"f0dfd6ca5a6e3d28565fbcf1d3338cc518a1076a62950e5deb2f0fb94f596565","salt":"2ff6c805cbd335e936a515ef06057064","active":1,"created":"2026-11-30 11:12:29"},{"id":3,"name":"taha ahmad","email":"laibamaryam906@gmail.com","role":"Supplier","supplier":"paper mart","hash":"177b1278d1d71690978993848b3ea3f58d9866321ccfd7bdbb70b63d06ce1b27","salt":"3fb0d5a50e2e4ab52ec66a8b21a47728","active":1,"created":"2026-11-30 11:14:28"},{"id":4,"name":"faiza","email":"justforlolsyt786@gmail.com","role":"Employee","supplier":"","hash":"e4c9c21edc94fb987c8b2ca0467bad019b88f04a56d837591c127576ce12efb4","salt":"f1d2e6e3ab44301ab4d85af5f4abda81","active":1,"created":"2026-11-30 11:16:10"},{"id":5,"name":"noor fatima","email":"nimrinimo1@gmail.com","role":"StoreManager","supplier":"","hash":"4a9d9817b69064b859041f3b6d51baef6e67151ca54af0559dc6e63919e74c4a","salt":"b36ea74cab399f47d36220827b4ab861","active":1,"created":"2026-11-30 11:19:25"}],"items":[{"id":1,"name":"pen","category":"Stationery","unit":"box","qty":5,"min_level":2,"active":1},{"id":2,"name":"led pencil","category":"Stationery","unit":"box","qty":3,"min_level":2,"active":1},{"id":3,"name":"laser toner cartridges","category":"Toner","unit":"box","qty":16,"min_level":10,"active":1},{"id":4,"name":"black ink","category":"Toner","unit":"box","qty":10,"min_level":5,"active":1},{"id":5,"name":"plates","category":"Pantry","unit":"pcs","qty":15,"min_level":12,"active":1},{"id":6,"name":"spoon","category":"Pantry","unit":"pcs","qty":15,"min_level":12,"active":1},{"id":7,"name":"mope","category":"Cleaning","unit":"pcs","qty":2,"min_level":2,"active":1},{"id":8,"name":"wiper","category":"Cleaning","unit":"pcs","qty":3,"min_level":2,"active":1},{"id":9,"name":"dish wash","category":"Cleaning","unit":"bottle","qty":3,"min_level":3,"active":1},{"id":10,"name":"chairs","category":"Other","unit":"pcs","qty":105,"min_level":70,"active":1}],"stock_in":[{"id":1,"dt":"2026-11-30 11:01:46","item_id":1,"qty":5,"cost":0.0,"supplier":"Opening stock"},{"id":2,"dt":"2026-11-30 11:04:19","item_id":2,"qty":4,"cost":0.0,"supplier":"Opening stock"},{"id":3,"dt":"2026-11-30 11:05:36","item_id":3,"qty":10,"cost":0.0,"supplier":"Opening stock"},{"id":4,"dt":"2026-11-30 11:06:01","item_id":4,"qty":10,"cost":0.0,"supplier":"Opening stock"},{"id":5,"dt":"2026-11-30 11:08:08","item_id":5,"qty":10,"cost":0.0,"supplier":"Opening stock"},{"id":6,"dt":"2026-11-30 11:08:29","item_id":6,"qty":15,"cost":0.0,"supplier":"Opening stock"},{"id":7,"dt":"2026-11-30 11:08:54","item_id":7,"qty":2,"cost":0.0,"supplier":"Opening stock"},{"id":8,"dt":"2026-11-30 11:09:22","item_id":8,"qty":3,"cost":0.0,"supplier":"Opening stock"},{"id":9,"dt":"2026-11-30 11:09:48","item_id":9,"qty":3,"cost":0.0,"supplier":"Opening stock"},{"id":10,"dt":"2026-11-30 11:10:11","item_id":10,"qty":100,"cost":0.0,"supplier":"Opening stock"},{"id":11,"dt":"2026-11-30 11:20:55","item_id":10,"qty":5,"cost":3000.0,"supplier":"furniture mart"},{"id":12,"dt":"2026-11-30 11:25:20","item_id":5,"qty":5,"cost":100.0,"supplier":"paper mart"},{"id":13,"dt":"2026-11-30 11:25:22","item_id":3,"qty":6,"cost":500.0,"supplier":"paper mart"}],"stock_out":[{"id":1,"dt":"2026-11-30 11:35:38","item_id":2,"qty":1,"issued_to":"faiza","department":"Employee request"}],"requests":[{"id":1,"dt":"2026-11-30 11:23:34","user_id":4,"item_id":2,"qty":1,"status":"Issued"}],"orders":[{"id":1,"dt":"2026-11-30 11:19:49","item_id":3,"qty":6,"supplier":"paper mart","price":500.0,"status":"Received"},{"id":2,"dt":"2026-11-30 11:20:27","item_id":5,"qty":5,"supplier":"paper mart","price":100.0,"status":"Received"}],"log":[{"id":1,"at":"2026-11-26 20:53:35","usr":"romanaisa123@gmail.com","action":"Admin created"},{"id":2,"at":"2026-11-26 20:56:22","usr":"romanaisa123@gmail.com","action":"Login"},{"id":3,"at":"2026-11-30 11:01:24","usr":"romanaisa123@gmail.com","action":"Login"},{"id":4,"at":"2026-11-30 11:01:46","usr":"romanaisa123@gmail.com","action":"Item added ITM-001"},{"id":5,"at":"2026-11-30 11:04:19","usr":"romanaisa123@gmail.com","action":"Item added ITM-002"},{"id":6,"at":"2026-11-30 11:05:36","usr":"romanaisa123@gmail.com","action":"Item added ITM-003"},{"id":7,"at":"2026-11-30 11:06:01","usr":"romanaisa123@gmail.com","action":"Item added ITM-004"},{"id":8,"at":"2026-11-30 11:08:08","usr":"romanaisa123@gmail.com","action":"Item added ITM-005"},{"id":9,"at":"2026-11-30 11:08:29","usr":"romanaisa123@gmail.com","action":"Item added ITM-006"},{"id":10,"at":"2026-11-30 11:08:54","usr":"romanaisa123@gmail.com","action":"Item added ITM-007"},{"id":11,"at":"2026-11-30 11:09:22","usr":"romanaisa123@gmail.com","action":"Item added ITM-008"},{"id":12,"at":"2026-11-30 11:09:48","usr":"romanaisa123@gmail.com","action":"Item added ITM-009"},{"id":13,"at":"2026-11-30 11:10:11","usr":"romanaisa123@gmail.com","action":"Item added ITM-010"},{"id":14,"at":"2026-11-30 11:12:29","usr":"romanaisa123@gmail.com","action":"User added romijulliet786@gmail.com"},{"id":15,"at":"2026-11-30 11:14:28","usr":"romanaisa123@gmail.com","action":"User added laibamaryam906@gmail.com"},{"id":16,"at":"2026-11-30 11:16:10","usr":"romanaisa123@gmail.com","action":"User added justforlolsyt786@gmail.com"},{"id":17,"at":"2026-11-30 11:16:42","usr":"romanaisa123@gmail.com","action":"Password set for romijulliet786@gmail.com"},{"id":18,"at":"2026-11-30 11:19:25","usr":"romanaisa123@gmail.com","action":"User added nimrinimo1@gmail.com"},{"id":19,"at":"2026-11-30 11:19:49","usr":"romanaisa123@gmail.com","action":"Order placed ORD-001"},{"id":20,"at":"2026-11-30 11:20:27","usr":"romanaisa123@gmail.com","action":"Order placed ORD-002"},{"id":21,"at":"2026-11-30 11:20:55","usr":"romanaisa123@gmail.com","action":"Stock in ITM-010 x5"},{"id":22,"at":"2026-11-30 11:22:45","usr":"nimrinimo1@gmail.com","action":"Login"},{"id":23,"at":"2026-11-30 11:23:16","usr":"justforlolsyt786@gmail.com","action":"Login"},{"id":24,"at":"2026-11-30 11:23:34","usr":"justforlolsyt786@gmail.com","action":"Request REQ-001"},{"id":25,"at":"2026-11-30 11:23:57","usr":"laibamaryam906@gmail.com","action":"Login"},{"id":26,"at":"2026-11-30 11:24:13","usr":"laibamaryam906@gmail.com","action":"Price updated ORD-002 = 100.0"},{"id":27,"at":"2026-11-30 11:24:14","usr":"laibamaryam906@gmail.com","action":"Order ORD-002 Shipped"},{"id":28,"at":"2026-11-30 11:24:25","usr":"laibamaryam906@gmail.com","action":"Price updated ORD-001 = 500.0"},{"id":29,"at":"2026-11-30 11:24:26","usr":"laibamaryam906@gmail.com","action":"Order ORD-001 Shipped"},{"id":30,"at":"2026-11-30 11:24:29","usr":"laibamaryam906@gmail.com","action":"Order ORD-002 Delivered"},{"id":31,"at":"2026-11-30 11:24:36","usr":"laibamaryam906@gmail.com","action":"Order ORD-001 Delivered"},{"id":32,"at":"2026-11-30 11:24:47","usr":"romanaisa123@gmail.com","action":"Login"},{"id":33,"at":"2026-11-30 11:25:20","usr":"romanaisa123@gmail.com","action":"Stock received ORD-002"},{"id":34,"at":"2026-11-30 11:25:22","usr":"romanaisa123@gmail.com","action":"Stock received ORD-001"},{"id":35,"at":"2026-11-30 11:35:38","usr":"romanaisa123@gmail.com","action":"Request approved REQ-001"},{"id":36,"at":"2026-11-30 12:16:14","usr":"romanaisa123@gmail.com","action":"Login"}],"seq":{"users":5,"items":10,"stock_in":13,"stock_out":1,"requests":1,"orders":2,"log":36},"sessions":{},"lockout":{},"meta":{"rec_salt":"c272455391944f7389db300345027efd","rec_hash":"b8e90cf929591c46e673950671466988d8b2d672e08d03e39199edfa0a9ab6a9"}};
+
 async function createSeedDb() {
-  var ts = nowStr();
-  var makeUser = async function (id, name, email, role, supplier) {
-    var salt = randHex(16);
-    return { id:id, name:name, email:email, role:role, supplier:supplier || '', salt:salt, hash:await hashPw('DemoPass123', salt), active:1, created:ts };
-  };
-  var recSalt = randHex(16);
-  var db = {
-    seq: { users:4, items:6, stock_in:6, stock_out:3, requests:3, orders:3, log:5 },
-    users: [
-      await makeUser(1, 'System Admin', 'admin@office.local', 'Admin', ''),
-      await makeUser(2, 'Store Manager', 'manager@office.local', 'StoreManager', ''),
-      await makeUser(3, 'Ali Raza', 'employee@office.local', 'Employee', ''),
-      await makeUser(4, 'Prime Stationery Co', 'supplier@office.local', 'Supplier', 'Prime Stationery')
-    ],
-    items: [
-      { id:1, name:'A4 Copy Paper (80gsm)', category:'Stationery', unit:'ream', qty:24, min_level:10, active:1 },
-      { id:2, name:'LaserJet Black Toner 85A', category:'Toner', unit:'pcs', qty:3, min_level:5, active:1 },
-      { id:3, name:'Blue Ballpoint Pens', category:'Stationery', unit:'box', qty:14, min_level:6, active:1 },
-      { id:4, name:'Hand Sanitizer (500ml)', category:'Cleaning', unit:'bottle', qty:4, min_level:6, active:1 },
-      { id:5, name:'Green Tea & Coffee Pack', category:'Pantry', unit:'box', qty:9, min_level:4, active:1 },
-      { id:6, name:'Sticky Notes 3x3', category:'Stationery', unit:'box', qty:2, min_level:5, active:1 }
-    ],
-    stock_in: [
-      { id:1, dt:ts, item_id:1, qty:30, cost:1150, supplier:'Prime Stationery' },
-      { id:2, dt:ts, item_id:2, qty:5, cost:6800, supplier:'Prime Stationery' },
-      { id:3, dt:ts, item_id:3, qty:18, cost:420, supplier:'Prime Stationery' },
-      { id:4, dt:ts, item_id:4, qty:6, cost:550, supplier:'Prime Stationery' },
-      { id:5, dt:ts, item_id:5, qty:10, cost:900, supplier:'Prime Stationery' },
-      { id:6, dt:ts, item_id:6, qty:5, cost:300, supplier:'Prime Stationery' }
-    ],
-    stock_out: [
-      { id:1, dt:ts, item_id:1, qty:6, issued_to:'CS Department', department:'Academics' },
-      { id:2, dt:ts, item_id:2, qty:2, issued_to:'Exam Cell', department:'Administration' },
-      { id:3, dt:ts, item_id:3, qty:4, issued_to:'Ali Raza', department:'Accounts' }
-    ],
-    requests: [
-      { id:1, dt:ts, user_id:3, item_id:3, qty:4, status:'Issued' },
-      { id:2, dt:ts, user_id:3, item_id:1, qty:2, status:'Pending' },
-      { id:3, dt:ts, user_id:3, item_id:6, qty:1, status:'Pending' }
-    ],
-    orders: [
-      { id:1, dt:ts, item_id:2, qty:7, supplier:'Prime Stationery', price:6750, status:'Shipped' },
-      { id:2, dt:ts, item_id:4, qty:8, supplier:'Prime Stationery', price:540, status:'Delivered' },
-      { id:3, dt:ts, item_id:1, qty:15, supplier:'Prime Stationery', price:1120, status:'Received' }
-    ],
-    log: [
-      { id:1, at:ts, usr:'admin@office.local', action:'Initial demo inventory seeded' },
-      { id:2, at:ts, usr:'manager@office.local', action:'Issued ITM-001 x6 to CS Department' },
-      { id:3, at:ts, usr:'employee@office.local', action:'Request REQ-002' },
-      { id:4, at:ts, usr:'supplier@office.local', action:'Order ORD-001 Shipped' },
-      { id:5, at:ts, usr:'supplier@office.local', action:'Order ORD-002 Delivered' }
-    ],
-    sessions: {},
-    lockout: {},
-    meta: { rec_salt: recSalt, rec_hash: await hashPw('DEMO0000000000000000', recSalt) }
-  };
-  return db;
+  return JSON.parse(JSON.stringify(INITIAL_DB));
 }
 
 async function loadDb() {
@@ -968,8 +911,8 @@ P.users = async function (v) {
     };
     rd.readAsText(f);
   });
-  v.append(h('div', {class:'card'}, h('h3', {}, 'Backup & Demo Reset'),
-    h('p', {class:'mu'}, 'In this web version, data is stored in your browser (localStorage). Export a JSON backup anytime or reset to sample demo data.'),
+  v.append(h('div', {class:'card'}, h('h3', {}, 'Backup'),
+    h('p', {class:'mu'}, 'On GitHub Pages, changes made in this browser are stored locally in browser storage (localStorage). Export a JSON backup anytime or import one to restore.'),
     h('div', {class:'act'},
       h('button', {onclick:function () {
         var blob = new Blob([localStorage.getItem(STORAGE_KEY) || '{}'], {type:'application/json'});
@@ -977,12 +920,6 @@ P.users = async function (v) {
         document.body.appendChild(a); a.click(); a.remove();
       }}, 'Export JSON backup'),
       h('button', {onclick:function () { fileInp.click(); }}, 'Import JSON backup'),
-      h('button', {onclick:async function () {
-        if (!window.confirm('Reset all data back to the initial sample demo?')) return;
-        localStorage.removeItem(SESSION_KEY);
-        saveDb(await createSeedDb());
-        signedOut('Demo data has been reset.');
-      }}, 'Reset demo data'),
       fileInp
     )));
 };
@@ -1020,7 +957,6 @@ function showPart(which) { $('#signPart').hidden = which !== 'sign'; $('#recPart
 function showLoginMode() {
   $('#loginBox').hidden = false; $('#app').hidden = true;
   $('#nameRow').hidden = !NEEDS_SETUP; $('#nm').required = NEEDS_SETUP; $('#fgBtn').hidden = NEEDS_SETUP;
-  $('#demoBox').hidden = NEEDS_SETUP;
   $('#lb').textContent = NEEDS_SETUP ? 'Create Admin account' : 'Sign in';
   $('#lsub').textContent = NEEDS_SETUP ? 'First time setup: create the Admin account. Password needs 10+ characters with upper case, lower case and a number.' : 'Sign in with your email.';
   $('#pw').autocomplete = NEEDS_SETUP ? 'new-password' : 'current-password';
@@ -1035,19 +971,6 @@ $('#pwBtn').addEventListener('click', pwForm);
 $('#fgBtn').addEventListener('click', function () { $('#rerr').textContent = ''; showPart('rec'); });
 $('#bkBtn').addEventListener('click', function () { showPart('sign'); });
 $('#keyDone').addEventListener('click', function () { $('#keyText').textContent = ''; NEEDS_SETUP = false; showPart('sign'); showLoginMode(); $('#lerr').textContent = 'Admin created. Please sign in.'; });
-document.querySelectorAll('[data-demo]').forEach(function (btn) {
-  btn.addEventListener('click', async function () {
-    $('#lerr').textContent = '';
-    var r = await call('login', {email:btn.dataset.demo, password:'DemoPass123'});
-    if (!r.ok) { $('#lerr').textContent = r.error; return; }
-    enterApp(r.data.user);
-  });
-});
-$('#resetDemoBtn').addEventListener('click', async function () {
-  localStorage.removeItem(SESSION_KEY);
-  saveDb(await createSeedDb());
-  $('#lerr').textContent = 'Demo data reset. Click any demo role above to sign in.';
-});
 $('#lf').addEventListener('submit', async function (e) {
   e.preventDefault();
   var b = $('#lb'); b.disabled = true; $('#lerr').textContent = '';

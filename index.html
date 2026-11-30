@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Inventory Tracker</title>
+<style>
+:root{--ink:#0a1020;--navy:#0f2a5c;--blue:#1d4ed8;--blue2:#2563eb;--sky:#eaf1fd;--bg:#f2f5fa;--card:#fff;--tx:#0a1020;--mu:#5a6678;--bd:#dce4f0;
+--g:#0f7a3d;--a:#a15c00;--r:#b42318;--b:#1d4ed8;--v:#5b3fb0;--shadow:0 1px 2px rgba(10,16,32,.06),0 6px 18px rgba(10,16,32,.06)}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+[hidden]{display:none!important}
+h1{font-size:22px;margin:0;font-weight:700;letter-spacing:-.2px}
+h2{font-size:19px;margin:16px 0 10px}
+h3{font-size:16px;margin:0 0 10px;color:var(--navy)}
+p{margin:0 0 10px}
+button,input,select{font:inherit;color:var(--tx);max-width:100%;min-width:0}
+input,select{padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:#fff}
+input:focus,select:focus{outline:none;border-color:var(--blue2);box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+button{cursor:pointer;white-space:nowrap;padding:9px 14px;border:1px solid var(--bd);border-radius:10px;background:#fff;font-weight:600}
+button:hover{background:var(--sky);border-color:#b9cdf3}
+button.p{background:var(--blue);border-color:var(--blue);color:#fff}
+button.p:hover{background:#1639a8;border-color:#1639a8}
+button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+button.link{background:none;border:none;color:var(--blue);padding:0;text-decoration:underline}
+button.link:hover{background:none;color:var(--navy)}
+button:disabled{opacity:.55;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}
+.auth{min-height:100vh;display:grid;grid-template-columns:1.05fr 1fr}
+.brandPane{background:linear-gradient(155deg,#050a16 0%,#0a1b40 55%,#1d4ed8 140%);color:#fff;padding:48px 44px;display:flex;flex-direction:column;justify-content:center;gap:22px}
+.logoBox{background:#fff;border-radius:14px;padding:10px 16px;display:inline-flex;align-items:center;align-self:flex-start;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.logoBox img{display:block;max-height:64px;max-width:240px;height:auto;width:auto}
+.brandPane h2{font-size:30px;margin:0;line-height:1.2}
+.brandPane p{color:#c3d3f5;max-width:420px;margin:0}
+.points{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+.points li{display:flex;gap:10px;align-items:center;color:#e6eeff}
+.points li:before{content:"";width:9px;height:9px;border-radius:50%;background:#5b8cff;box-shadow:0 0 0 4px rgba(91,140,255,.25);flex:none}
+.formPane{display:grid;place-items:center;padding:28px 18px;background:var(--bg)}
+.login{width:100%;max-width:440px;background:#fff;border:1px solid var(--bd);border-radius:16px;padding:28px;box-shadow:var(--shadow)}
+.login h1{margin-bottom:4px}
+.login form{display:grid;gap:14px}
+.login .mu{margin-bottom:16px}
+.demoBox{margin-top:16px;padding-top:14px;border-top:1px solid var(--bd)}
+.demoBox .mu{margin-bottom:8px}
+.demoGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.demoGrid button{font-size:13px;padding:8px 10px}
+.key{font:700 18px/1.4 ui-monospace,Consolas,monospace;padding:12px;border:2px dashed var(--blue);background:var(--sky);color:var(--navy);border-radius:10px;overflow-wrap:anywhere;user-select:all;text-align:center}
+.warn{color:var(--a)}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:10px 22px;background:var(--ink);color:#fff;border-bottom:3px solid var(--blue)}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}
+.brand .logoBox{padding:5px 10px;border-radius:10px;box-shadow:none}
+.brand .logoBox img{max-height:38px;max-width:150px}
+.brand h1{color:#fff;font-size:18px}
+.brand span{display:block;font-size:12px;color:#9fb4e6;font-weight:400}
+header .act{gap:8px}
+header .mu{color:#c3d3f5;background:rgba(255,255,255,.08);padding:6px 12px;border-radius:99px;font-size:13px}
+header button{background:transparent;color:#fff;border-color:#34456b}
+header button:hover{background:rgba(255,255,255,.1);border-color:#5b78b8}
+nav{display:flex;gap:6px;padding:12px 22px;max-width:1180px;margin:auto;overflow-x:auto}
+nav button{background:#fff;border-color:var(--bd);color:var(--navy)}
+nav button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+main{padding:0 22px 40px;max-width:1180px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;align-items:end}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--navy)}
+.wrap{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--bd);vertical-align:middle}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--navy);background:var(--sky);white-space:nowrap}
+tbody tr:hover{background:#f7faff}
+.act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.act input{width:110px}
+.tag{padding:3px 11px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid currentColor;background:#fff}
+.c-g{color:var(--g)}.c-a{color:var(--a)}.c-r{color:var(--r)}.c-b{color:var(--b)}.c-v{color:var(--v)}
+#notice{margin:0 0 14px;padding:12px 14px;border-radius:10px;border:1px solid var(--bd);border-left-width:5px;background:#fff;overflow-wrap:anywhere;box-shadow:var(--shadow)}
+#notice.ok{border-left-color:var(--g)}#notice.bad{border-left-color:var(--r)}
+.stat{font-size:30px;font-weight:800;color:var(--blue);line-height:1.1}
+.mu{color:var(--mu);font-size:13px}
+.bar{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--navy),var(--blue2));min-width:3px}
+.card.grid>div{border-left:4px solid var(--blue);padding-left:12px}
+@media(max-width:860px){.auth{grid-template-columns:1fr}.brandPane{padding:28px 22px;gap:14px}.brandPane h2{font-size:24px}.points{display:none}header{padding:10px 14px}main,nav{padding-left:14px;padding-right:14px}}
+</style>
+</head>
+<body>
+
+<div id="loginBox" class="auth" hidden>
+  <div class="brandPane">
+    <div class="logoBox"><img class="logo" src="https://caipsd.iub.edu.pk/images/brand/logo.png" alt="University logo" referrerpolicy="no-referrer"></div>
+    <h2>Office Inventory &amp; Stationery Tracker</h2>
+    <p>Keep stock accurate, handle staff requests and follow every supplier order from one place.</p>
+    <ul class="points">
+      <li>Live stock, low-stock alerts and reorder tracking</li>
+      <li>Requests, approvals and supplier orders</li>
+      <li>Role-based access with protected passwords</li>
+    </ul>
+  </div>
+  <div class="formPane">
+    <div class="login">
+      <h1>Account access</h1>
+      <div id="signPart">
+        <p id="lsub" class="mu">Sign in with your email.</p>
+        <form id="lf" autocomplete="on">
+          <label id="nameRow" hidden>Your full name<input id="nm" maxlength="60" autocomplete="name"></label>
+          <label>Email<input id="em" type="email" autocomplete="username" maxlength="254" required></label>
+          <label>Password<input id="pw" type="password" autocomplete="current-password" maxlength="128" required></label>
+          <button class="p" id="lb" type="submit">Sign in</button>
+          <div id="lerr" class="c-r" role="alert"></div>
+        </form>
+        <p style="margin-top:12px"><button id="fgBtn" class="link" type="button">Forgot password?</button></p>
+        <div id="demoBox" class="demoBox">
+          <p class="mu">Quick Demo Sign-In (data is saved locally in your browser):</p>
+          <div class="demoGrid">
+            <button type="button" data-demo="admin@office.local">Demo Admin</button>
+            <button type="button" data-demo="manager@office.local">Demo Store Manager</button>
+            <button type="button" data-demo="employee@office.local">Demo Employee</button>
+            <button type="button" data-demo="supplier@office.local">Demo Supplier</button>
+          </div>
+          <p class="mu" style="margin-top:10px;margin-bottom:0">Demo password: <code>DemoPass123</code> &middot; <button id="resetDemoBtn" class="link" type="button">Reset demo data</button></p>
+        </div>
+      </div>
+      <div id="keyBox" hidden>
+        <p class="warn"><b>Save this Recovery Key now.</b> It is shown only once. You need it if you forget the Admin password. Write it down or take a photo.</p>
+        <div id="keyText" class="key"></div>
+        <p style="margin-top:14px"><button id="keyDone" class="p" type="button">I have saved it</button></p>
+      </div>
+      <div id="recPart" hidden>
+        <p class="mu">Admin: enter your email, Recovery Key and a new password. Other users: ask the Admin to set a new password for you (Users page, "Set password").</p>
+        <form id="rf">
+          <label>Admin email<input id="re" type="email" maxlength="254" required></label>
+          <label>Recovery Key<input id="rk" maxlength="40" autocomplete="off" required></label>
+          <label>New password<input id="rp" type="password" maxlength="128" autocomplete="new-password" required></label>
+          <label>Repeat new password<input id="rp2" type="password" maxlength="128" autocomplete="new-password" required></label>
+          <button class="p" type="submit">Reset password</button>
+          <div id="rerr" class="c-r" role="alert"></div>
+        </form>
+        <p style="margin-top:12px"><button id="bkBtn" class="link" type="button">Back to sign in</button></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="brand">
+      <div class="logoBox"><img class="logo" src="https://caipsd.iub.edu.pk/images/brand/logo.png" alt="University logo" referrerpolicy="no-referrer"></div>
+      <div><h1>Office Inventory Tracker<span>Stationery &amp; supplies management</span></h1></div>
+    </div>
+    <div class="act"><span id="who" class="mu"></span><button id="pwBtn">Change password</button><button id="outBtn">Sign out</button></div>
+  </header>
+  <nav id="nav"></nav>
+  <main><div id="notice" hidden role="status"></div><div id="view"></div></main>
+</div>
+
+<script>
+'use strict';
+var ME = null, PREFILL = null, NEEDS_SETUP = false, idleT = null, IDLE_MS = 30 * 60 * 1000;
+var CATS = ['Stationery','Toner','Pantry','Cleaning','Other'], UNITS = ['pcs','box','ream','bottle'];
+var ROLES = ['Admin','StoreManager','Employee','Supplier'];
+var PAGES_DESC = {
+  Admin: 'Dashboard, Items, Stock In, Issue Item, Requests, Supplier Orders, Reorder List, Reports, Users',
+  StoreManager: 'Dashboard, Items, Stock In, Issue Item, Requests, Supplier Orders, Reorder List, Reports',
+  Employee: 'Requests',
+  Supplier: 'Supplier Orders'
+};
+var MENUS = {
+  Admin: ['dashboard','items','stockin','issue','requests','orders','reorder','reports','users'],
+  StoreManager: ['dashboard','items','stockin','issue','requests','orders','reorder','reports'],
+  Employee: ['requests'], Supplier: ['orders']
+};
+var TITLES = {dashboard:'Dashboard',items:'Items',stockin:'Stock In',issue:'Issue Item',requests:'Requests',orders:'Supplier Orders',reorder:'Reorder List',reports:'Reports',users:'Users'};
+var TAGC = {'OK':'g','In stock':'g','Issued':'g','Received':'g','Pending':'a','Placed':'a','Ordered':'a','Low stock':'a','Not ordered':'a','Received, still low':'a',
+  'Shipped':'b','Sent by supplier':'b','Rejected':'r','Delivered':'v','Delivered, not yet in stock':'v'};
+var $ = function (s) { return document.querySelector(s); };
+
+document.querySelectorAll('img.logo').forEach(function (img) {
+  img.addEventListener('error', function () {
+    if (img.dataset.tried) { img.parentNode.style.display = 'none'; return; }
+    img.dataset.tried = '1'; img.src = 'logo.png';
+  });
+});
+
+// Safe element builder: only textContent is used, so data can never run as HTML.
+function h(tag, props) {
+  var e = document.createElement(tag);
+  for (var k in (props || {})) {
+    if (props[k] == null) continue;
+    if (k === 'class') e.className = props[k];
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), props[k]);
+    else e.setAttribute(k, props[k]);
+  }
+  Array.prototype.slice.call(arguments, 2).forEach(function add(c) {
+    if (c == null) return; if (Array.isArray(c)) return c.forEach(add);
+    e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  });
+  return e;
+}
+function note(msg, type) { var n = $('#notice'); n.hidden = false; n.className = type || ''; n.textContent = msg; }
+function clearNote() { $('#notice').hidden = true; }
+function opts(list, first) { return [{v:'', t:first || 'Select...'}].concat(list.map(function (x) { return {v:x, t:x}; })); }
+function tag(s) { return h('span', {class:'tag c-' + (TAGC[s] || 'a')}, s); }
+
+// ---------- Client-side localStorage engine (for static hosting / GitHub Pages) ----------
+var STORAGE_KEY = 'office_inventory_tracker_db_v1';
+var SESSION_KEY = 'office_inventory_tracker_sid_v1';
+var ABS_SEC = 8 * 60 * 60;
+var IDLE_SEC = 30 * 60;
+var MAX_FAILS = 5;
+var LOCK_SEC = 15 * 60;
+var NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N}\s.,&()/'\-]{0,59}$/u;
+var EMAIL_RE = /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/;
+
+function ApiErr(message, status, extra) {
+  this.message = message;
+  this.status = status || 400;
+  this.extra = extra || {};
+}
+function fail(msg, status) { throw new ApiErr(msg, status); }
+function nowStr() {
+  var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+function fmtId(prefix, n) { return prefix + '-' + String(n).padStart(3, '0'); }
+function parseId(val, prefix) {
+  var m = new RegExp('^' + prefix + '-(\\d{1,9})$').exec(String(val == null ? '' : val));
+  if (!m) fail('Invalid ID');
+  return parseInt(m[1], 10);
+}
+function randHex(bytes) {
+  var a = new Uint8Array(bytes);
+  if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a);
+  else for (var i = 0; i < bytes; i++) a[i] = Math.floor(Math.random() * 256);
+  return Array.from(a, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+async function sha256Hex(text) {
+  if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+    var buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  // Fallback FNV-1a mix for non-secure contexts
+  var h1 = 0x811c9dc5, h2 = 0x811c9dc5;
+  for (var i = 0; i < text.length; i++) {
+    var c = text.charCodeAt(i);
+    h1 ^= c; h1 = Math.imul(h1, 0x01000193);
+    h2 ^= (c + i); h2 = Math.imul(h2, 0x01000193);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+async function hashPw(pw, salt) { return sha256Hex(salt + ':' + pw); }
+function checkPw(p) {
+  if (p.length < 10 || p.length > 128 || !/[a-z]/.test(p) || !/[A-Z]/.test(p) || !/[0-9]/.test(p)) {
+    fail('Password needs 10+ characters with upper case, lower case and a number');
+  }
+}
+function vName(v, label) {
+  v = String(v == null ? '' : v).trim();
+  if (!NAME_RE.test(v)) fail(label + ' is invalid (letters, numbers and . , & ( ) / - only)');
+  return v;
+}
+function vEmail(v) {
+  v = String(v == null ? '' : v).trim().toLowerCase();
+  if (v.length > 254 || !EMAIL_RE.test(v)) fail('Email is invalid');
+  return v;
+}
+function vInt(v, label, lo, hi) {
+  if (v == null || v === '') fail(label + ' is required');
+  var f = Number(v), n = Math.trunc(f);
+  if (!Number.isFinite(f) || n !== f || n < lo || n > hi) fail(label + ' must be a whole number from ' + lo + ' to ' + hi);
+  return n;
+}
+function vNum(v, label, lo, hi) {
+  if (v == null || v === '') fail(label + ' is required');
+  var n = Number(v);
+  if (!Number.isFinite(n) || n < lo || n > hi) fail(label + ' must be between ' + lo + ' and ' + hi);
+  return Math.round(n * 100) / 100;
+}
+function vPick(v, options, label) {
+  if (options.indexOf(v) < 0) fail(label + ' is invalid');
+  return v;
+}
+
+async function createSeedDb() {
+  var ts = nowStr();
+  var makeUser = async function (id, name, email, role, supplier) {
+    var salt = randHex(16);
+    return { id:id, name:name, email:email, role:role, supplier:supplier || '', salt:salt, hash:await hashPw('DemoPass123', salt), active:1, created:ts };
+  };
+  var recSalt = randHex(16);
+  var db = {
+    seq: { users:4, items:6, stock_in:6, stock_out:3, requests:3, orders:3, log:5 },
+    users: [
+      await makeUser(1, 'System Admin', 'admin@office.local', 'Admin', ''),
+      await makeUser(2, 'Store Manager', 'manager@office.local', 'StoreManager', ''),
+      await makeUser(3, 'Ali Raza', 'employee@office.local', 'Employee', ''),
+      await makeUser(4, 'Prime Stationery Co', 'supplier@office.local', 'Supplier', 'Prime Stationery')
+    ],
+    items: [
+      { id:1, name:'A4 Copy Paper (80gsm)', category:'Stationery', unit:'ream', qty:24, min_level:10, active:1 },
+      { id:2, name:'LaserJet Black Toner 85A', category:'Toner', unit:'pcs', qty:3, min_level:5, active:1 },
+      { id:3, name:'Blue Ballpoint Pens', category:'Stationery', unit:'box', qty:14, min_level:6, active:1 },
+      { id:4, name:'Hand Sanitizer (500ml)', category:'Cleaning', unit:'bottle', qty:4, min_level:6, active:1 },
+      { id:5, name:'Green Tea & Coffee Pack', category:'Pantry', unit:'box', qty:9, min_level:4, active:1 },
+      { id:6, name:'Sticky Notes 3x3', category:'Stationery', unit:'box', qty:2, min_level:5, active:1 }
+    ],
+    stock_in: [
+      { id:1, dt:ts, item_id:1, qty:30, cost:1150, supplier:'Prime Stationery' },
+      { id:2, dt:ts, item_id:2, qty:5, cost:6800, supplier:'Prime Stationery' },
+      { id:3, dt:ts, item_id:3, qty:18, cost:420, supplier:'Prime Stationery' },
+      { id:4, dt:ts, item_id:4, qty:6, cost:550, supplier:'Prime Stationery' },
+      { id:5, dt:ts, item_id:5, qty:10, cost:900, supplier:'Prime Stationery' },
+      { id:6, dt:ts, item_id:6, qty:5, cost:300, supplier:'Prime Stationery' }
+    ],
+    stock_out: [
+      { id:1, dt:ts, item_id:1, qty:6, issued_to:'CS Department', department:'Academics' },
+      { id:2, dt:ts, item_id:2, qty:2, issued_to:'Exam Cell', department:'Administration' },
+      { id:3, dt:ts, item_id:3, qty:4, issued_to:'Ali Raza', department:'Accounts' }
+    ],
+    requests: [
+      { id:1, dt:ts, user_id:3, item_id:3, qty:4, status:'Issued' },
+      { id:2, dt:ts, user_id:3, item_id:1, qty:2, status:'Pending' },
+      { id:3, dt:ts, user_id:3, item_id:6, qty:1, status:'Pending' }
+    ],
+    orders: [
+      { id:1, dt:ts, item_id:2, qty:7, supplier:'Prime Stationery', price:6750, status:'Shipped' },
+      { id:2, dt:ts, item_id:4, qty:8, supplier:'Prime Stationery', price:540, status:'Delivered' },
+      { id:3, dt:ts, item_id:1, qty:15, supplier:'Prime Stationery', price:1120, status:'Received' }
+    ],
+    log: [
+      { id:1, at:ts, usr:'admin@office.local', action:'Initial demo inventory seeded' },
+      { id:2, at:ts, usr:'manager@office.local', action:'Issued ITM-001 x6 to CS Department' },
+      { id:3, at:ts, usr:'employee@office.local', action:'Request REQ-002' },
+      { id:4, at:ts, usr:'supplier@office.local', action:'Order ORD-001 Shipped' },
+      { id:5, at:ts, usr:'supplier@office.local', action:'Order ORD-002 Delivered' }
+    ],
+    sessions: {},
+    lockout: {},
+    meta: { rec_salt: recSalt, rec_hash: await hashPw('DEMO0000000000000000', recSalt) }
+  };
+  return db;
+}
+
+async function loadDb() {
+  var raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try { return JSON.parse(raw); } catch (e) {}
+  }
+  var seeded = await createSeedDb();
+  saveDb(seeded);
+  return seeded;
+}
+function saveDb(db) { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); }
+function addLog(db, user, action) {
+  db.seq.log += 1;
+  db.log.push({ id:db.seq.log, at:nowStr(), usr:user, action:String(action).slice(0, 200) });
+}
+function getItem(db, itemId) {
+  var it = db.items.find(function (x) { return x.id === itemId && x.active === 1; });
+  if (!it) fail('Item not found');
+  return it;
+}
+function findUser(db, email) {
+  var u = db.users.find(function (x) { return x.email === email; });
+  if (!u) fail('User not found');
+  return u;
+}
+function myOrder(db, u, orderId) {
+  var id = parseId(orderId, 'ORD');
+  var o = db.orders.find(function (x) { return x.id === id && x.supplier === u.supplier; });
+  if (!o) fail('Order not found');
+  return o;
+}
+function pubUser(u) { return { name:u.name, email:u.email, role:u.role, supplier:u.supplier }; }
+
+var ACTIONS = {
+  change_password: {
+    roles: ROLES,
+    fn: async function (db, u, p, th) {
+      var old = String(p.oldPw || ''), nw = String(p.newPw || '');
+      if (await hashPw(old, u.salt) !== u.hash) fail('Current password is wrong');
+      checkPw(nw);
+      if (nw === old) fail('New password must be different');
+      u.salt = randHex(16);
+      u.hash = await hashPw(nw, u.salt);
+      Object.keys(db.sessions).forEach(function (k) {
+        if (db.sessions[k].user_id === u.id && k !== th) delete db.sessions[k];
+      });
+      addLog(db, u.email, 'Password changed');
+      return true;
+    }
+  },
+  dashboard: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db) {
+      var activeItems = db.items.filter(function (i) { return i.active === 1; });
+      return {
+        totalItems: activeItems.length,
+        low: activeItems.filter(function (i) { return i.qty <= i.min_level; }).length,
+        pending: db.requests.filter(function (r) { return r.status === 'Pending'; }).length,
+        issued: db.stock_out.reduce(function (s, r) { return s + r.qty; }, 0),
+        openOrders: db.orders.filter(function (o) { return o.status !== 'Received'; }).length,
+        recent: db.log.slice(-8).reverse().map(function (r) { return { Time:r.at, User:r.usr, Action:r.action }; })
+      };
+    }
+  },
+  list_items: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db) {
+      return db.items.filter(function (i) { return i.active === 1; }).map(function (r) {
+        return { ItemID:fmtId('ITM', r.id), Name:r.name, Category:r.category, Unit:r.unit, Quantity:r.qty, MinLevel:r.min_level, Status:r.qty <= r.min_level ? 'Low stock' : 'OK' };
+      });
+    }
+  },
+  add_item: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db, u, p) {
+      var name = vName(p.name, 'Name');
+      var cat = vPick(p.category, CATS, 'Category');
+      var unit = vPick(p.unit, UNITS, 'Unit');
+      var qty = vInt(p.qty, 'Opening quantity', 0, 1000000);
+      var mn = vInt(p.min, 'Minimum level', 0, 1000000);
+      if (db.items.some(function (i) { return i.name.toLowerCase() === name.toLowerCase(); })) fail('This item already exists');
+      db.seq.items += 1;
+      var id = db.seq.items;
+      db.items.push({ id:id, name:name, category:cat, unit:unit, qty:qty, min_level:mn, active:1 });
+      if (qty > 0) {
+        db.seq.stock_in += 1;
+        db.stock_in.push({ id:db.seq.stock_in, dt:nowStr(), item_id:id, qty:qty, cost:0, supplier:'Opening stock' });
+      }
+      addLog(db, u.email, 'Item added ' + fmtId('ITM', id));
+      return fmtId('ITM', id);
+    }
+  },
+  stock_in: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db, u, p) {
+      var itemId = parseId(p.itemId, 'ITM');
+      var qty = vInt(p.qty, 'Quantity', 1, 1000000);
+      var cost = vNum(p.cost, 'Unit cost', 0, 10000000);
+      var supplier = vName(p.supplier, 'Supplier');
+      var it = getItem(db, itemId);
+      it.qty += qty;
+      db.seq.stock_in += 1;
+      db.stock_in.push({ id:db.seq.stock_in, dt:nowStr(), item_id:itemId, qty:qty, cost:cost, supplier:supplier });
+      addLog(db, u.email, 'Stock in ' + fmtId('ITM', itemId) + ' x' + qty);
+      return true;
+    }
+  },
+  issue: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db, u, p) {
+      var itemId = parseId(p.itemId, 'ITM');
+      var qty = vInt(p.qty, 'Quantity', 1, 1000000);
+      var to = vName(p.issuedTo, 'Person name');
+      var dep = vName(p.department, 'Department');
+      var it = getItem(db, itemId);
+      if (qty > it.qty) fail('Not enough stock. Available: ' + it.qty);
+      it.qty -= qty;
+      db.seq.stock_out += 1;
+      db.stock_out.push({ id:db.seq.stock_out, dt:nowStr(), item_id:itemId, qty:qty, issued_to:to, department:dep });
+      addLog(db, u.email, 'Issued ' + fmtId('ITM', itemId) + ' x' + qty + ' to ' + to);
+      return true;
+    }
+  },
+  item_choices: {
+    roles: ['Employee'],
+    fn: function (db) {
+      return db.items.filter(function (i) { return i.active === 1; }).map(function (r) {
+        return { ItemID:fmtId('ITM', r.id), Name:r.name, Unit:r.unit };
+      });
+    }
+  },
+  submit_request: {
+    roles: ['Employee'],
+    fn: function (db, u, p) {
+      var itemId = parseId(p.itemId, 'ITM');
+      var qty = vInt(p.qty, 'Quantity', 1, 1000);
+      getItem(db, itemId);
+      db.seq.requests += 1;
+      var rid = db.seq.requests;
+      db.requests.push({ id:rid, dt:nowStr(), user_id:u.id, item_id:itemId, qty:qty, status:'Pending' });
+      addLog(db, u.email, 'Request ' + fmtId('REQ', rid));
+      return fmtId('REQ', rid);
+    }
+  },
+  my_requests: {
+    roles: ['Employee'],
+    fn: function (db, u) {
+      return db.requests.filter(function (r) { return r.user_id === u.id; }).slice().reverse().map(function (r) {
+        var it = db.items.find(function (i) { return i.id === r.item_id; });
+        return { RequestID:fmtId('REQ', r.id), Date:r.dt, Item:it ? it.name : '', Quantity:r.qty, Status:r.status };
+      });
+    }
+  },
+  list_requests: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db) {
+      return db.requests.slice(-200).reverse().map(function (r) {
+        var it = db.items.find(function (i) { return i.id === r.item_id; });
+        var usr = db.users.find(function (x) { return x.id === r.user_id; });
+        return { RequestID:fmtId('REQ', r.id), Date:r.dt, Employee:usr ? usr.name : '', Item:it ? it.name : '', Quantity:r.qty, Status:r.status };
+      });
+    }
+  },
+  decide_request: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db, u, p) {
+      var rid = parseId(p.requestId, 'REQ');
+      var decision = vPick(p.decision, ['approve', 'reject'], 'Decision');
+      var r = db.requests.find(function (x) { return x.id === rid; });
+      if (!r) fail('Request not found');
+      if (r.status !== 'Pending') fail('This request is already ' + r.status);
+      if (decision === 'reject') {
+        r.status = 'Rejected';
+        addLog(db, u.email, 'Request rejected ' + fmtId('REQ', rid));
+        return true;
+      }
+      var it = getItem(db, r.item_id);
+      if (r.qty > it.qty) fail('Not enough stock. Available: ' + it.qty);
+      var usr = db.users.find(function (x) { return x.id === r.user_id; });
+      it.qty -= r.qty;
+      db.seq.stock_out += 1;
+      db.stock_out.push({ id:db.seq.stock_out, dt:nowStr(), item_id:it.id, qty:r.qty, issued_to:usr ? usr.name : 'Employee', department:'Employee request' });
+      r.status = 'Issued';
+      addLog(db, u.email, 'Request approved ' + fmtId('REQ', rid));
+      return true;
+    }
+  },
+  list_suppliers: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db) {
+      var seen = {}, out = [];
+      db.users.forEach(function (u) {
+        if (u.role === 'Supplier' && u.active === 1 && u.supplier && !seen[u.supplier]) {
+          seen[u.supplier] = true; out.push(u.supplier);
+        }
+      });
+      return out.sort();
+    }
+  },
+  place_order: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db, u, p) {
+      var itemId = parseId(p.itemId, 'ITM');
+      var qty = vInt(p.qty, 'Quantity', 1, 1000000);
+      var supplier = vName(p.supplier, 'Supplier');
+      getItem(db, itemId);
+      if (!db.users.some(function (x) { return x.role === 'Supplier' && x.active === 1 && x.supplier === supplier; })) fail('Unknown supplier');
+      if (db.orders.some(function (o) { return o.item_id === itemId && o.status !== 'Received'; })) fail('This item already has an open order');
+      db.seq.orders += 1;
+      var oid = db.seq.orders;
+      db.orders.push({ id:oid, dt:nowStr(), item_id:itemId, qty:qty, supplier:supplier, price:null, status:'Placed' });
+      addLog(db, u.email, 'Order placed ' + fmtId('ORD', oid));
+      return fmtId('ORD', oid);
+    }
+  },
+  list_orders: {
+    roles: ['Admin', 'StoreManager', 'Supplier'],
+    fn: function (db, u) {
+      var rows = db.orders.filter(function (o) { return u.role !== 'Supplier' || o.supplier === u.supplier; }).slice().reverse();
+      return rows.map(function (o) {
+        var it = db.items.find(function (i) { return i.id === o.item_id; });
+        return { OrderID:fmtId('ORD', o.id), Date:o.dt, Item:it ? it.name : '', Quantity:o.qty, Supplier:o.supplier, UnitPrice:o.price == null ? '' : o.price, Status:o.status };
+      });
+    }
+  },
+  set_price: {
+    roles: ['Supplier'],
+    fn: function (db, u, p) {
+      var o = myOrder(db, u, p.orderId);
+      if (o.status !== 'Placed' && o.status !== 'Shipped') fail('Price can no longer be changed');
+      var price = vNum(p.price, 'Price', 0.01, 10000000);
+      o.price = price;
+      addLog(db, u.email, 'Price updated ' + fmtId('ORD', o.id) + ' = ' + price);
+      return true;
+    }
+  },
+  set_order_status: {
+    roles: ['Supplier'],
+    fn: function (db, u, p) {
+      var status = vPick(p.status, ['Shipped', 'Delivered'], 'Status');
+      var o = myOrder(db, u, p.orderId);
+      if (status === 'Shipped') {
+        if (o.status !== 'Placed') fail('Order must be Placed first');
+        if (!(o.price && o.price > 0)) fail('Enter and save a price before marking Sent');
+      } else if (o.status !== 'Shipped') {
+        fail('Order must be Sent first');
+      }
+      o.status = status;
+      addLog(db, u.email, 'Order ' + fmtId('ORD', o.id) + ' ' + status);
+      return true;
+    }
+  },
+  receive_order: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db, u, p) {
+      var oid = parseId(p.orderId, 'ORD');
+      var o = db.orders.find(function (x) { return x.id === oid; });
+      if (!o) fail('Order not found');
+      if (o.status !== 'Delivered') fail('Only Delivered orders can be received');
+      var it = getItem(db, o.item_id);
+      it.qty += o.qty;
+      db.seq.stock_in += 1;
+      db.stock_in.push({ id:db.seq.stock_in, dt:nowStr(), item_id:o.item_id, qty:o.qty, cost:o.price || 0, supplier:o.supplier });
+      o.status = 'Received';
+      addLog(db, u.email, 'Stock received ' + fmtId('ORD', oid));
+      return true;
+    }
+  },
+  reorder_list: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db) {
+      var out = [];
+      db.items.filter(function (i) { return i.active === 1; }).forEach(function (it) {
+        var low = it.qty <= it.min_level;
+        var itemOrders = db.orders.filter(function (o) { return o.item_id === it.id; });
+        var o = itemOrders.length ? itemOrders[itemOrders.length - 1] : null;
+        if (!low && !o) return;
+        var st = '', act = '';
+        if (!o) { st = 'Not ordered'; act = 'Order'; }
+        else if (o.status === 'Placed') st = 'Ordered';
+        else if (o.status === 'Shipped') st = 'Sent by supplier';
+        else if (o.status === 'Delivered') { st = 'Delivered, not yet in stock'; act = 'Receive'; }
+        else if (low) { st = 'Received, still low'; act = 'Order'; }
+        else st = 'In stock';
+        out.push({
+          ItemID:fmtId('ITM', it.id), Name:it.name, Quantity:it.qty, MinLevel:it.min_level,
+          OrderID:o ? fmtId('ORD', o.id) : '', OrderQty:o ? o.qty : '', Supplier:o ? o.supplier : '',
+          UnitPrice:o && o.price != null ? o.price : '', Status:st, Action:act, Suggested:Math.max(1, it.min_level * 2 - it.qty)
+        });
+      });
+      return out;
+    }
+  },
+  reports: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db) {
+      var spend = db.stock_in.reduce(function (s, r) { return s + r.qty * r.cost; }, 0);
+      var byItem = {};
+      db.stock_out.forEach(function (r) { byItem[r.item_id] = (byItem[r.item_id] || 0) + r.qty; });
+      var usage = Object.keys(byItem).map(function (id) {
+        var it = db.items.find(function (i) { return i.id === Number(id); });
+        return { Item:it ? it.name : ('ITM-' + id), Quantity:byItem[id] };
+      }).sort(function (a, b) { return b.Quantity - a.Quantity; });
+      return { spend:Math.round(spend * 100) / 100, issueCount:db.stock_out.length, usage:usage };
+    }
+  },
+  list_users: {
+    roles: ['Admin'],
+    fn: function (db) {
+      return db.users.map(function (r) {
+        return { Name:r.name, Email:r.email, Role:r.role, SupplierName:r.supplier, Active:r.active ? 'Yes' : 'No', Pages:PAGES_DESC[r.role] || '' };
+      });
+    }
+  },
+  add_user: {
+    roles: ['Admin'],
+    fn: async function (db, u, p) {
+      var name = vName(p.name, 'Name');
+      var email = vEmail(p.email);
+      var role = vPick(p.role, ROLES, 'Role');
+      var password = String(p.password || '');
+      var supplier = role === 'Supplier' ? vName(p.supplierName, 'Vendor name') : '';
+      checkPw(password);
+      if (db.users.some(function (x) { return x.email === email; })) fail('This email already exists');
+      db.seq.users += 1;
+      var salt = randHex(16);
+      db.users.push({ id:db.seq.users, name:name, email:email, role:role, supplier:supplier, salt:salt, hash:await hashPw(password, salt), active:1, created:nowStr() });
+      addLog(db, u.email, 'User added ' + email);
+      return true;
+    }
+  },
+  reset_password: {
+    roles: ['Admin'],
+    fn: async function (db, u, p) {
+      var target = findUser(db, vEmail(p.email));
+      var password = String(p.password || '');
+      checkPw(password);
+      target.salt = randHex(16);
+      target.hash = await hashPw(password, target.salt);
+      Object.keys(db.sessions).forEach(function (k) { if (db.sessions[k].user_id === target.id) delete db.sessions[k]; });
+      addLog(db, u.email, 'Password set for ' + target.email);
+      return true;
+    }
+  },
+  set_user_active: {
+    roles: ['Admin'],
+    fn: function (db, u, p) {
+      var target = findUser(db, vEmail(p.email));
+      var on = p.active === true;
+      if (target.id === u.id) fail('You cannot deactivate your own account');
+      var activeAdmins = db.users.filter(function (x) { return x.role === 'Admin' && x.active === 1; }).length;
+      if (!on && target.role === 'Admin' && activeAdmins < 2) fail('At least one active Admin is required');
+      target.active = on ? 1 : 0;
+      if (!on) Object.keys(db.sessions).forEach(function (k) { if (db.sessions[k].user_id === target.id) delete db.sessions[k]; });
+      addLog(db, u.email, 'User ' + target.email + ' active=' + on);
+      return true;
+    }
+  }
+};
+
+async function sessionUser(db, th) {
+  if (!th) return null;
+  var s = db.sessions[th];
+  if (!s) return null;
+  var u = db.users.find(function (x) { return x.id === s.user_id; });
+  var now = Date.now() / 1000;
+  if (!u || u.active !== 1 || now - s.last_seen > IDLE_SEC || now - s.created > ABS_SEC) {
+    delete db.sessions[th];
+    return null;
+  }
+  s.last_seen = now;
+  return u;
+}
+
+async function call(action, p) {
+  p = p || {};
+  try {
+    var db = await loadDb();
+    var token = localStorage.getItem(SESSION_KEY) || '';
+    var th = token ? await sha256Hex(token) : null;
+    var user = await sessionUser(db, th);
+
+    if (action === 'me') {
+      saveDb(db);
+      if (user) return { ok:true, data:{ user:pubUser(user) } };
+      return { ok:false, error:'Not signed in', needsSetup:db.users.length === 0 };
+    }
+    if (action === 'setup') {
+      if (db.users.length > 0) fail('Setup is already done');
+      var name = vName(p.name, 'Name'), email = vEmail(p.email), pw = String(p.password || '');
+      checkPw(pw);
+      db.seq.users += 1;
+      var salt = randHex(16);
+      db.users.push({ id:db.seq.users, name:name, email:email, role:'Admin', supplier:'', salt:salt, hash:await hashPw(pw, salt), active:1, created:nowStr() });
+      var key = randHex(10).toUpperCase(), recSalt = randHex(16);
+      db.meta.rec_salt = recSalt;
+      db.meta.rec_hash = await hashPw(key, recSalt);
+      addLog(db, email, 'Admin created');
+      saveDb(db);
+      return { ok:true, data:{ key:key.match(/.{1,4}/g).join('-') } };
+    }
+    if (action === 'login') {
+      var em = String(p.email || '').trim().toLowerCase(), pass = String(p.password || '');
+      if (!em || !pass || em.length > 254 || pass.length > 128) fail('Invalid email or password', 401);
+      var now = Date.now() / 1000;
+      var lock = db.lockout[em];
+      if (lock && lock.until > now) fail('Too many failed attempts. Try again in 15 minutes.', 429);
+      var target = db.users.find(function (x) { return x.email === em; });
+      var good = !!(target && target.active === 1 && (await hashPw(pass, target.salt)) === target.hash);
+      if (!good) {
+        var fails = (lock ? lock.fails : 0) + 1, until = 0;
+        if (fails >= MAX_FAILS) { fails = 0; until = now + LOCK_SEC; }
+        db.lockout[em] = { fails:fails, until:until };
+        if (target) addLog(db, em, 'Login failed');
+        saveDb(db);
+        fail('Invalid email or password', 401);
+      }
+      delete db.lockout[em];
+      var newToken = randHex(32);
+      var newTh = await sha256Hex(newToken);
+      db.sessions[newTh] = { user_id:target.id, created:now, last_seen:now };
+      localStorage.setItem(SESSION_KEY, newToken);
+      addLog(db, em, 'Login');
+      saveDb(db);
+      return { ok:true, data:{ user:pubUser(target) } };
+    }
+    if (action === 'logout') {
+      if (th) delete db.sessions[th];
+      localStorage.removeItem(SESSION_KEY);
+      saveDb(db);
+      return { ok:true, data:true };
+    }
+    if (action === 'recover') {
+      var rEmail = vEmail(p.email);
+      var rKey = String(p.key || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+      var rPw = String(p.password || '');
+      checkPw(rPw);
+      var rNow = Date.now() / 1000;
+      var rLock = db.lockout.recovery;
+      if (rLock && rLock.until > rNow) fail('Too many attempts. Try again in 15 minutes.', 429);
+      var adm = db.users.find(function (x) { return x.email === rEmail && x.role === 'Admin'; });
+      var ok = !!(adm && db.meta.rec_salt && db.meta.rec_hash && (await hashPw(rKey, db.meta.rec_salt)) === db.meta.rec_hash);
+      if (!ok) {
+        var rf = (rLock ? rLock.fails : 0) + 1, ru = 0;
+        if (rf >= MAX_FAILS) { rf = 0; ru = rNow + LOCK_SEC; }
+        db.lockout.recovery = { fails:rf, until:ru };
+        saveDb(db);
+        fail('Email or Recovery Key is wrong');
+      }
+      delete db.lockout.recovery; delete db.lockout[rEmail];
+      adm.salt = randHex(16);
+      adm.hash = await hashPw(rPw, adm.salt);
+      adm.active = 1;
+      Object.keys(db.sessions).forEach(function (k) { if (db.sessions[k].user_id === adm.id) delete db.sessions[k]; });
+      addLog(db, rEmail, 'Password reset with Recovery Key');
+      saveDb(db);
+      return { ok:true, data:true };
+    }
+
+    if (!user) {
+      saveDb(db);
+      if (ME) signedOut('Your session expired. Please sign in again.');
+      fail('Session expired', 401);
+    }
+    var entry = ACTIONS[action];
+    if (!entry || entry.roles.indexOf(user.role) < 0) fail('Access denied', 403);
+    var data = await entry.fn(db, user, p, th);
+    saveDb(db);
+    return { ok:true, data:data };
+  } catch (e) {
+    if (e instanceof ApiErr) return Object.assign({ ok:false, error:e.message }, e.extra);
+    return { ok:false, error:'Something went wrong. Please try again.' };
+  }
+}
+
+async function run(a, p, msg, after) {
+  var r = await call(a, p);
+  if (r.ok) { note(msg, 'ok'); if (after) await after(r.data); } else note(r.error, 'bad');
+  return r;
+}
+function form(fields, btn, submit) {
+  var inputs = {};
+  var grid = h('div', {class:'grid'}, fields.map(function (f) {
+    var inp = f.options ? h('select', {}, f.options.map(function (o) { return h('option', {value:o.v}, o.t); }))
+      : h('input', {type:f.type || 'text', min:f.min, step:f.step, maxlength:f.max || 60, autocomplete:f.auto || 'off'});
+    if (f.value != null) inp.value = f.value;
+    if (f.required !== false) inp.required = true;
+    inputs[f.name] = inp; return h('label', {}, f.label, inp);
+  }));
+  var bt = h('button', {class:'p', type:'submit'}, btn);
+  var fm = h('form', {class:'card'}, grid, h('div', {class:'act', style:'margin-top:12px'}, bt));
+  fm.addEventListener('submit', async function (e) {
+    e.preventDefault(); bt.disabled = true;
+    var v = {}; for (var k in inputs) v[k] = inputs[k].value;
+    await submit(v); bt.disabled = false;
+  });
+  return fm;
+}
+function table(cols, rows, actions) {
+  var head = cols.map(function (c) { return h('th', {}, c[1]); }); if (actions) head.push(h('th', {}, 'Actions'));
+  var body = rows.length ? rows.map(function (r) {
+    var tds = cols.map(function (c) { return h('td', {}, c[2] ? c[2](r[c[0]], r) : r[c[0]]); });
+    if (actions) tds.push(h('td', {}, h('div', {class:'act'}, actions(r)))); return h('tr', {}, tds);
+  }) : [h('tr', {}, h('td', {colspan:cols.length + 1}, 'No records yet'))];
+  return h('div', {class:'wrap'}, h('table', {}, h('thead', {}, h('tr', {}, head)), h('tbody', {}, body)));
+}
+var T = function (k, l) { return [k, l, tag]; };
+async function itemOptions() {
+  var r = await call('list_items'); if (!r.ok) { note(r.error, 'bad'); return opts([]); }
+  return [{v:'', t:'Select item...'}].concat(r.data.map(function (i) { return {v:i.ItemID, t:i.Name + ' (' + i.Quantity + ' ' + i.Unit + ')'}; }));
+}
+
+// ---------- Pages ----------
+var P = {};
+P.dashboard = async function (v) {
+  var r = await call('dashboard'); if (!r.ok) return note(r.error, 'bad'); var d = r.data;
+  var stats = [['Total items', d.totalItems], ['Low stock', d.low], ['Pending requests', d.pending], ['Units issued', d.issued], ['Open supplier orders', d.openOrders]];
+  v.append(h('div', {class:'card grid'}, stats.map(function (s) { return h('div', {}, h('div', {class:'mu'}, s[0]), h('div', {class:'stat'}, s[1])); })),
+    h('div', {class:'card'}, h('h3', {}, 'Recent activity'), table([['Time','Time'],['User','User'],['Action','Action']], d.recent)));
+};
+P.items = async function (v) {
+  v.append(form([
+    {name:'name', label:'Item name'}, {name:'category', label:'Category', options:opts(CATS)}, {name:'unit', label:'Unit', options:opts(UNITS)},
+    {name:'qty', label:'Opening quantity', type:'number', min:0, step:1}, {name:'min', label:'Minimum level', type:'number', min:0, step:1}
+  ], 'Add item', function (x) { return run('add_item', x, 'Item added', function () { go('items', true); }); }));
+  var r = await call('list_items'); if (!r.ok) return note(r.error, 'bad');
+  v.append(h('div', {class:'card'}, table([['ItemID','ID'],['Name','Name'],['Category','Category'],['Unit','Unit'],['Quantity','Quantity'],['MinLevel','Minimum'],T('Status','Status')], r.data)));
+};
+P.stockin = async function (v) {
+  v.append(form([
+    {name:'itemId', label:'Item', options:await itemOptions()}, {name:'qty', label:'Quantity', type:'number', min:1, step:1},
+    {name:'cost', label:'Unit cost', type:'number', min:0, step:0.01}, {name:'supplier', label:'Supplier'}
+  ], 'Save stock in', function (x) { return run('stock_in', x, 'Stock added', function () { go('stockin', true); }); }));
+};
+P.issue = async function (v) {
+  v.append(form([
+    {name:'itemId', label:'Item', options:await itemOptions()}, {name:'qty', label:'Quantity', type:'number', min:1, step:1},
+    {name:'issuedTo', label:'Issued to (person)'}, {name:'department', label:'Department'}
+  ], 'Issue item', function (x) { return run('issue', x, 'Item issued', function () { go('issue', true); }); }));
+};
+P.requests = async function (v) {
+  if (ME.role === 'Employee') {
+    var c = await call('item_choices'); if (!c.ok) return note(c.error, 'bad');
+    v.append(form([
+      {name:'itemId', label:'Item', options:[{v:'', t:'Select item...'}].concat(c.data.map(function (i) { return {v:i.ItemID, t:i.Name + ' (' + i.Unit + ')'}; }))},
+      {name:'qty', label:'Quantity', type:'number', min:1, step:1}
+    ], 'Send request', function (x) { return run('submit_request', x, 'Request sent', function () { go('requests', true); }); }));
+    var m = await call('my_requests'); if (!m.ok) return note(m.error, 'bad');
+    v.append(h('div', {class:'card'}, h('h3', {}, 'My requests'), table([['RequestID','ID'],['Date','Date'],['Item','Item'],['Quantity','Quantity'],T('Status','Status')], m.data)));
+  } else {
+    var r = await call('list_requests'); if (!r.ok) return note(r.error, 'bad');
+    var decide = function (id, d) { return run('decide_request', {requestId:id, decision:d}, d === 'approve' ? 'Request approved and item issued' : 'Request rejected', function () { go('requests', true); }); };
+    v.append(h('div', {class:'card'}, table([['RequestID','ID'],['Date','Date'],['Employee','Employee'],['Item','Item'],['Quantity','Quantity'],T('Status','Status')], r.data, function (x) {
+      return x.Status === 'Pending' ? [h('button', {class:'p', onclick:function () { decide(x.RequestID, 'approve'); }}, 'Approve'), h('button', {onclick:function () { decide(x.RequestID, 'reject'); }}, 'Reject')] : [];
+    })));
+  }
+};
+P.orders = async function (v) {
+  var isSup = ME.role === 'Supplier';
+  if (!isSup) {
+    var s = await call('list_suppliers'); if (!s.ok) return note(s.error, 'bad');
+    var f = form([
+      {name:'itemId', label:'Item', options:await itemOptions(), value:PREFILL ? PREFILL.itemId : ''},
+      {name:'qty', label:'Quantity', type:'number', min:1, step:1, value:PREFILL ? PREFILL.qty : ''},
+      {name:'supplier', label:'Supplier', options:opts(s.data, 'Select supplier...')}
+    ], 'Place order', function (x) { return run('place_order', x, 'Order placed', function () { go('orders', true); }); });
+    PREFILL = null; v.append(f);
+  }
+  var r = await call('list_orders'); if (!r.ok) return note(r.error, 'bad');
+  var cols = [['OrderID','Order'],['Date','Date'],['Item','Item'],['Quantity','Quantity'],['Supplier','Supplier'],['UnitPrice','Unit price'],T('Status','Status')];
+  v.append(h('div', {class:'card'}, table(cols, r.data, function (o) {
+    var out = [], again = function () { go('orders', true); };
+    if (isSup) {
+      if (o.Status === 'Placed' || o.Status === 'Shipped') {
+        var pi = h('input', {type:'number', min:0.01, step:0.01, value:o.UnitPrice === '' ? '' : o.UnitPrice, 'aria-label':'Unit price'});
+        out.push(pi, h('button', {onclick:function () { run('set_price', {orderId:o.OrderID, price:pi.value}, 'Price saved', again); }}, 'Save price'));
+      }
+      if (o.Status === 'Placed') out.push(h('button', {class:'p', onclick:function () { run('set_order_status', {orderId:o.OrderID, status:'Shipped'}, 'Marked as sent', again); }}, 'Mark Sent'));
+      if (o.Status === 'Shipped') out.push(h('button', {class:'p', onclick:function () { run('set_order_status', {orderId:o.OrderID, status:'Delivered'}, 'Marked as delivered', again); }}, 'Mark Delivered'));
+    } else if (o.Status === 'Delivered') {
+      out.push(h('button', {class:'p', onclick:function () { run('receive_order', {orderId:o.OrderID}, 'Stock received', again); }}, 'Receive into stock'));
+    }
+    return out;
+  })));
+};
+P.reorder = async function (v) {
+  var r = await call('reorder_list'); if (!r.ok) return note(r.error, 'bad');
+  v.append(h('div', {class:'card'}, table([['Name','Item'],['Quantity','Stock'],['MinLevel','Minimum'],['OrderID','Order'],['OrderQty','Order qty'],['Supplier','Supplier'],['UnitPrice','Price'],T('Status','Status')], r.data, function (x) {
+    if (x.Action === 'Order') return [h('button', {class:'p', onclick:function () { PREFILL = {itemId:x.ItemID, qty:x.Suggested}; go('orders'); }}, 'Order')];
+    if (x.Action === 'Receive') return [h('button', {class:'p', onclick:function () { run('receive_order', {orderId:x.OrderID}, 'Stock received', function () { go('reorder', true); }); }}, 'Receive into stock')];
+    return [];
+  })));
+};
+P.reports = async function (v) {
+  var r = await call('reports'); if (!r.ok) return note(r.error, 'bad'); var d = r.data;
+  var max = d.usage.reduce(function (m, x) { return Math.max(m, x.Quantity); }, 1);
+  v.append(h('div', {class:'card grid'}, h('div', {}, h('div', {class:'mu'}, 'Total purchase spend'), h('div', {class:'stat'}, d.spend.toFixed(2))),
+    h('div', {}, h('div', {class:'mu'}, 'Issue count'), h('div', {class:'stat'}, d.issueCount))),
+    h('div', {class:'card'}, h('h3', {}, 'Usage by item'), table([['Item','Item'],['Quantity','Units issued'],['Item','Chart', function (_, x) { return h('div', {class:'bar', style:'width:' + Math.round(x.Quantity / max * 100) + '%'}); }]], d.usage)));
+};
+P.users = async function (v) {
+  v.append(form([
+    {name:'name', label:'Full name'}, {name:'email', label:'Email', type:'email', max:254}, {name:'role', label:'Role', options:opts(ROLES)},
+    {name:'supplierName', label:'Vendor name (suppliers only)', required:false},
+    {name:'password', label:'Password (10+ chars, upper, lower, number)', type:'password', max:128, auto:'new-password'}
+  ], 'Add user', function (x) { return run('add_user', x, 'User added. The user can change the password after signing in.', function () { go('users', true); }); }));
+  var r = await call('list_users'); if (!r.ok) return note(r.error, 'bad');
+  v.append(h('div', {class:'card'}, table([['Name','Name'],['Email','Email'],['Role','Role'],['SupplierName','Vendor'],['Pages','Pages'],['Active','Active']], r.data, function (u) {
+    return [
+      h('button', {onclick:function () {
+        var np = window.prompt('New password for ' + u.Email + ' (10+ chars, upper, lower, number):');
+        if (np) run('reset_password', {email:u.Email, password:np}, 'Password updated for ' + u.Email);
+      }}, 'Set password'),
+      h('button', {onclick:function () { run('set_user_active', {email:u.Email, active:u.Active !== 'Yes'}, 'User updated', function () { go('users', true); }); }}, u.Active === 'Yes' ? 'Deactivate' : 'Activate')
+    ];
+  })));
+  var fileInp = h('input', {type:'file', accept:'application/json', hidden:true});
+  fileInp.addEventListener('change', function () {
+    var f = fileInp.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var parsed = JSON.parse(String(rd.result || ''));
+        if (!parsed || !Array.isArray(parsed.users) || !Array.isArray(parsed.items)) throw new Error('Invalid backup');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        note('Backup restored. Reloading...', 'ok');
+        setTimeout(function () { window.location.reload(); }, 600);
+      } catch (e) { note('Invalid backup JSON file', 'bad'); }
+    };
+    rd.readAsText(f);
+  });
+  v.append(h('div', {class:'card'}, h('h3', {}, 'Backup & Demo Reset'),
+    h('p', {class:'mu'}, 'In this web version, data is stored in your browser (localStorage). Export a JSON backup anytime or reset to sample demo data.'),
+    h('div', {class:'act'},
+      h('button', {onclick:function () {
+        var blob = new Blob([localStorage.getItem(STORAGE_KEY) || '{}'], {type:'application/json'});
+        var a = h('a', {href:URL.createObjectURL(blob), download:'office-inventory-backup.json'});
+        document.body.appendChild(a); a.click(); a.remove();
+      }}, 'Export JSON backup'),
+      h('button', {onclick:function () { fileInp.click(); }}, 'Import JSON backup'),
+      h('button', {onclick:async function () {
+        if (!window.confirm('Reset all data back to the initial sample demo?')) return;
+        localStorage.removeItem(SESSION_KEY);
+        saveDb(await createSeedDb());
+        signedOut('Demo data has been reset.');
+      }}, 'Reset demo data'),
+      fileInp
+    )));
+};
+function pwForm() {
+  var v = $('#view'); v.textContent = '';
+  v.append(h('h2', {}, 'Change password'),
+    form([
+      {name:'oldPw', label:'Current password', type:'password', max:128, auto:'current-password'},
+      {name:'newPw', label:'New password (10+ chars, upper, lower, number)', type:'password', max:128, auto:'new-password'},
+      {name:'again', label:'Repeat new password', type:'password', max:128, auto:'new-password'}
+    ], 'Save password', async function (x) {
+      if (x.newPw !== x.again) return note('The new passwords do not match', 'bad');
+      await run('change_password', {oldPw:x.oldPw, newPw:x.newPw}, 'Password changed');
+    }));
+}
+
+// ---------- Navigation and session UI ----------
+async function go(page, keepNote) {
+  if (!keepNote) clearNote();
+  document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === page); });
+  var v = $('#view'); v.textContent = '';
+  if (!ME || MENUS[ME.role].indexOf(page) < 0) return;
+  await P[page](v);
+}
+function enterApp(user) {
+  ME = user; $('#loginBox').hidden = true; $('#app').hidden = false;
+  $('#who').textContent = ME.name + ' (' + ME.role + (ME.supplier ? ', ' + ME.supplier : '') + ')';
+  var n = $('#nav'); n.textContent = '';
+  MENUS[ME.role].forEach(function (p) { n.append(h('button', {'data-p':p, onclick:function () { go(p); }}, TITLES[p])); });
+  resetIdle(); go(MENUS[ME.role][0]);
+}
+function resetIdle() { clearTimeout(idleT); idleT = setTimeout(function () { doLogout('Signed out after 30 minutes of inactivity.'); }, IDLE_MS); }
+['click','keydown','touchstart'].forEach(function (e) { document.addEventListener(e, function () { if (ME) resetIdle(); }); });
+function showPart(which) { $('#signPart').hidden = which !== 'sign'; $('#recPart').hidden = which !== 'rec'; $('#keyBox').hidden = which !== 'key'; }
+function showLoginMode() {
+  $('#loginBox').hidden = false; $('#app').hidden = true;
+  $('#nameRow').hidden = !NEEDS_SETUP; $('#nm').required = NEEDS_SETUP; $('#fgBtn').hidden = NEEDS_SETUP;
+  $('#demoBox').hidden = NEEDS_SETUP;
+  $('#lb').textContent = NEEDS_SETUP ? 'Create Admin account' : 'Sign in';
+  $('#lsub').textContent = NEEDS_SETUP ? 'First time setup: create the Admin account. Password needs 10+ characters with upper case, lower case and a number.' : 'Sign in with your email.';
+  $('#pw').autocomplete = NEEDS_SETUP ? 'new-password' : 'current-password';
+}
+function signedOut(msg) {
+  ME = null; PREFILL = null; clearTimeout(idleT); $('#view').textContent = ''; $('#nav').textContent = '';
+  $('#pw').value = ''; showPart('sign'); showLoginMode(); $('#lerr').textContent = msg || '';
+}
+async function doLogout(msg) { await call('logout'); signedOut(msg); }
+$('#outBtn').addEventListener('click', function () { doLogout('You are signed out.'); });
+$('#pwBtn').addEventListener('click', pwForm);
+$('#fgBtn').addEventListener('click', function () { $('#rerr').textContent = ''; showPart('rec'); });
+$('#bkBtn').addEventListener('click', function () { showPart('sign'); });
+$('#keyDone').addEventListener('click', function () { $('#keyText').textContent = ''; NEEDS_SETUP = false; showPart('sign'); showLoginMode(); $('#lerr').textContent = 'Admin created. Please sign in.'; });
+document.querySelectorAll('[data-demo]').forEach(function (btn) {
+  btn.addEventListener('click', async function () {
+    $('#lerr').textContent = '';
+    var r = await call('login', {email:btn.dataset.demo, password:'DemoPass123'});
+    if (!r.ok) { $('#lerr').textContent = r.error; return; }
+    enterApp(r.data.user);
+  });
+});
+$('#resetDemoBtn').addEventListener('click', async function () {
+  localStorage.removeItem(SESSION_KEY);
+  saveDb(await createSeedDb());
+  $('#lerr').textContent = 'Demo data reset. Click any demo role above to sign in.';
+});
+$('#lf').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var b = $('#lb'); b.disabled = true; $('#lerr').textContent = '';
+  if (NEEDS_SETUP) {
+    var s = await call('setup', {name:$('#nm').value, email:$('#em').value, password:$('#pw').value});
+    b.disabled = false;
+    if (!s.ok) { $('#lerr').textContent = s.error; return; }
+    $('#pw').value = ''; $('#keyText').textContent = s.data.key; showPart('key'); return;
+  }
+  var r = await call('login', {email:$('#em').value, password:$('#pw').value});
+  b.disabled = false; $('#pw').value = '';
+  if (!r.ok) { $('#lerr').textContent = r.error; return; }
+  enterApp(r.data.user);
+});
+$('#rf').addEventListener('submit', async function (e) {
+  e.preventDefault(); $('#rerr').textContent = '';
+  if ($('#rp').value !== $('#rp2').value) { $('#rerr').textContent = 'The new passwords do not match'; return; }
+  var r = await call('recover', {email:$('#re').value, key:$('#rk').value, password:$('#rp').value});
+  if (!r.ok) { $('#rerr').textContent = r.error; return; }
+  ['#rp', '#rp2', '#rk'].forEach(function (s) { $(s).value = ''; });
+  showPart('sign'); showLoginMode(); $('#lerr').textContent = 'Password changed. Please sign in.';
+});
+
+// ---------- Start ----------
+(async function boot() {
+  var r = await call('me');
+  if (r.ok) { enterApp(r.data.user); return; }
+  NEEDS_SETUP = !!r.needsSetup; showLoginMode();
+})();
+</script>
+</body>
+</html>

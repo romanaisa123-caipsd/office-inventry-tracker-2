@@ -820,11 +820,14 @@ header .act{gap:8px}
 header .mu{color:#c3d3f5;background:rgba(255,255,255,.08);padding:6px 12px;border-radius:99px;font-size:13px}
 header button{background:transparent;color:#fff;border-color:#34456b}
 header button:hover{background:rgba(255,255,255,.1);border-color:#5b78b8}
-nav{display:flex;gap:6px;padding:12px 22px;max-width:1180px;margin:auto;overflow-x:auto}
-nav button{background:#fff;border-color:var(--bd);color:var(--navy)}
+nav{display:flex;gap:6px;padding:12px 22px;max-width:1180px;margin:auto;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{background:#fff;border-color:var(--bd);color:var(--navy);flex:none}
 nav button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 main{padding:0 22px 40px;max-width:1180px;margin:auto}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
+.cardHead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cardHead h3{margin:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;align-items:end}
 label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--navy)}
 .wrap{overflow-x:auto;border-radius:10px}
@@ -840,9 +843,43 @@ tbody tr:hover{background:#f7faff}
 #notice.ok{border-left-color:var(--g)}#notice.bad{border-left-color:var(--r)}
 .stat{font-size:30px;font-weight:800;color:var(--blue);line-height:1.1}
 .mu{color:var(--mu);font-size:13px}
+.barWrap{min-width:120px}
 .bar{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--navy),var(--blue2));min-width:3px}
 .card.grid>div{border-left:4px solid var(--blue);padding-left:12px}
-@media(max-width:860px){.auth{grid-template-columns:1fr}.brandPane{padding:28px 22px;gap:14px}.brandPane h2{font-size:24px}.points{display:none}header{padding:10px 14px}main,nav{padding-left:14px;padding-right:14px}}
+@media(max-width:860px){
+  .auth{grid-template-columns:1fr}.brandPane{padding:28px 22px;gap:14px}.brandPane h2{font-size:24px}.points{display:none}
+  header{padding:10px 14px}main,nav{padding-left:14px;padding-right:14px}
+}
+@media(max-width:640px){
+  .brandPane{padding:22px 16px}.brandPane h2{font-size:21px}.formPane{padding:16px 12px}.login{padding:20px 16px}
+  input,select,button{font-size:16px;min-height:44px}
+  header{flex-direction:column;align-items:stretch;gap:10px}
+  header .act{justify-content:space-between}
+  header .mu{flex:1 1 100%;text-align:center;overflow-wrap:anywhere}
+  header button{flex:1 1 auto;padding:8px 12px;font-size:14px;min-height:40px}
+  nav{flex-wrap:wrap;padding:10px 14px}
+  nav button{flex:1 1 auto;text-align:center;font-size:14px;padding:8px 10px;min-height:40px}
+  .card{padding:14px;border-radius:12px}
+  .grid{grid-template-columns:1fr}
+  .statsGrid{grid-template-columns:repeat(2,1fr)}
+  .stat{font-size:24px}
+  form .act button[type=submit]{width:100%}
+  .cardHead button{width:100%}
+  .wrap{overflow:visible}
+  table,tbody,tr,td{display:block;width:100%}
+  thead{display:none}
+  tbody tr{border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin-bottom:10px;background:#fff}
+  tbody tr:last-child{margin-bottom:0}
+  tbody tr:hover{background:#fff}
+  td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px dashed var(--bd);text-align:right;overflow-wrap:anywhere}
+  td:last-child{border-bottom:none}
+  td:before{content:attr(data-label);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--navy);text-align:left;flex:0 0 auto}
+  td.emptyRow{display:block;text-align:center;padding:12px 0}
+  td.emptyRow:before{content:none}
+  td .act{justify-content:flex-end;width:100%}
+  td .act input{width:100%;max-width:150px}
+  .barWrap{flex:1;max-width:180px}
+}
 </style>
 </head>
 <body>
@@ -986,10 +1023,28 @@ function form(fields, btn, submit) {
 function table(cols, rows, actions) {
   var head = cols.map(function (c) { return h('th', {}, c[1]); }); if (actions) head.push(h('th', {}, 'Actions'));
   var body = rows.length ? rows.map(function (r) {
-    var tds = cols.map(function (c) { return h('td', {}, c[2] ? c[2](r[c[0]], r) : r[c[0]]); });
-    if (actions) tds.push(h('td', {}, h('div', {class:'act'}, actions(r)))); return h('tr', {}, tds);
-  }) : [h('tr', {}, h('td', {colspan:cols.length + 1}, 'No records yet'))];
+    var tds = cols.map(function (c) { return h('td', {'data-label':c[1]}, c[2] ? c[2](r[c[0]], r) : r[c[0]]); });
+    if (actions) tds.push(h('td', {'data-label':'Actions'}, h('div', {class:'act'}, actions(r)))); return h('tr', {}, tds);
+  }) : [h('tr', {}, h('td', {class:'emptyRow', colspan:cols.length + (actions ? 1 : 0)}, 'No records yet'))];
   return h('div', {class:'wrap'}, h('table', {}, h('thead', {}, h('tr', {}, head)), h('tbody', {}, body)));
+}
+function csvCell(v) {
+  var s = String(v == null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+function downloadCsv(filename, cols, rows) {
+  var lines = [cols.map(function (c) { return csvCell(c[1]); }).join(',')];
+  rows.forEach(function (r) { lines.push(cols.map(function (c) { return csvCell(r[c[0]]); }).join(',')); });
+  var blob = new Blob(['\uFEFF' + lines.join('\r\n')], {type:'text/csv;charset=utf-8'});
+  var a = h('a', {href:URL.createObjectURL(blob), download:filename});
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function tableCard(title, filename, cols, rows, actions) {
+  var exportCols = cols.filter(function (c) { return !c[2] || c[2] === tag; });
+  return h('div', {class:'card'},
+    h('div', {class:'cardHead'}, h('h3', {}, title), h('button', {type:'button', onclick:function () { downloadCsv(filename, exportCols, rows); }}, 'Export for Google Sheets (.csv)')),
+    table(cols, rows, actions));
 }
 var T = function (k, l) { return [k, l, tag]; };
 async function itemOptions() {
@@ -1002,7 +1057,7 @@ var P = {};
 P.dashboard = async function (v) {
   var r = await call('dashboard'); if (!r.ok) return note(r.error, 'bad'); var d = r.data;
   var stats = [['Total items', d.totalItems], ['Low stock', d.low], ['Pending requests', d.pending], ['Units issued', d.issued], ['Open supplier orders', d.openOrders]];
-  v.append(h('div', {class:'card grid'}, stats.map(function (s) { return h('div', {}, h('div', {class:'mu'}, s[0]), h('div', {class:'stat'}, s[1])); })),
+  v.append(h('div', {class:'card grid statsGrid'}, stats.map(function (s) { return h('div', {}, h('div', {class:'mu'}, s[0]), h('div', {class:'stat'}, s[1])); })),
     h('div', {class:'card'}, h('h3', {}, 'Recent activity'), table([['Time','Time'],['User','User'],['Action','Action']], d.recent)));
 };
 P.items = async function (v) {
@@ -1011,7 +1066,7 @@ P.items = async function (v) {
     {name:'qty', label:'Opening quantity', type:'number', min:0, step:1}, {name:'min', label:'Minimum level', type:'number', min:0, step:1}
   ], 'Add item', function (x) { return run('add_item', x, 'Item added', function () { go('items', true); }); }));
   var r = await call('list_items'); if (!r.ok) return note(r.error, 'bad');
-  v.append(h('div', {class:'card'}, table([['ItemID','ID'],['Name','Name'],['Category','Category'],['Unit','Unit'],['Quantity','Quantity'],['MinLevel','Minimum'],T('Status','Status')], r.data)));
+  v.append(tableCard('Inventory items', 'inventory-items.csv', [['ItemID','ID'],['Name','Name'],['Category','Category'],['Unit','Unit'],['Quantity','Quantity'],['MinLevel','Minimum'],T('Status','Status')], r.data));
 };
 P.stockin = async function (v) {
   v.append(form([
@@ -1033,13 +1088,13 @@ P.requests = async function (v) {
       {name:'qty', label:'Quantity', type:'number', min:1, step:1}
     ], 'Send request', function (x) { return run('submit_request', x, 'Request sent', function () { go('requests', true); }); }));
     var m = await call('my_requests'); if (!m.ok) return note(m.error, 'bad');
-    v.append(h('div', {class:'card'}, h('h3', {}, 'My requests'), table([['RequestID','ID'],['Date','Date'],['Item','Item'],['Quantity','Quantity'],T('Status','Status')], m.data)));
+    v.append(tableCard('My requests', 'my-requests.csv', [['RequestID','ID'],['Date','Date'],['Item','Item'],['Quantity','Quantity'],T('Status','Status')], m.data));
   } else {
     var r = await call('list_requests'); if (!r.ok) return note(r.error, 'bad');
     var decide = function (id, d) { return run('decide_request', {requestId:id, decision:d}, d === 'approve' ? 'Request approved and item issued' : 'Request rejected', function () { go('requests', true); }); };
-    v.append(h('div', {class:'card'}, table([['RequestID','ID'],['Date','Date'],['Employee','Employee'],['Item','Item'],['Quantity','Quantity'],T('Status','Status')], r.data, function (x) {
+    v.append(tableCard('Staff requests', 'staff-requests.csv', [['RequestID','ID'],['Date','Date'],['Employee','Employee'],['Item','Item'],['Quantity','Quantity'],T('Status','Status')], r.data, function (x) {
       return x.Status === 'Pending' ? [h('button', {class:'p', onclick:function () { decide(x.RequestID, 'approve'); }}, 'Approve'), h('button', {onclick:function () { decide(x.RequestID, 'reject'); }}, 'Reject')] : [];
-    })));
+    }));
   }
 };
 P.orders = async function (v) {
@@ -1055,7 +1110,7 @@ P.orders = async function (v) {
   }
   var r = await call('list_orders'); if (!r.ok) return note(r.error, 'bad');
   var cols = [['OrderID','Order'],['Date','Date'],['Item','Item'],['Quantity','Quantity'],['Supplier','Supplier'],['UnitPrice','Unit price'],T('Status','Status')];
-  v.append(h('div', {class:'card'}, table(cols, r.data, function (o) {
+  v.append(tableCard('Supplier orders', 'supplier-orders.csv', cols, r.data, function (o) {
     var out = [], again = function () { go('orders', true); };
     if (isSup) {
       if (o.Status === 'Placed' || o.Status === 'Shipped') {
@@ -1068,22 +1123,22 @@ P.orders = async function (v) {
       out.push(h('button', {class:'p', onclick:function () { run('receive_order', {orderId:o.OrderID}, 'Stock received', again); }}, 'Receive into stock'));
     }
     return out;
-  })));
+  }));
 };
 P.reorder = async function (v) {
   var r = await call('reorder_list'); if (!r.ok) return note(r.error, 'bad');
-  v.append(h('div', {class:'card'}, table([['Name','Item'],['Quantity','Stock'],['MinLevel','Minimum'],['OrderID','Order'],['OrderQty','Order qty'],['Supplier','Supplier'],['UnitPrice','Price'],T('Status','Status')], r.data, function (x) {
+  v.append(tableCard('Reorder status', 'reorder-list.csv', [['Name','Item'],['Quantity','Stock'],['MinLevel','Minimum'],['OrderID','Order'],['OrderQty','Order qty'],['Supplier','Supplier'],['UnitPrice','Price'],T('Status','Status')], r.data, function (x) {
     if (x.Action === 'Order') return [h('button', {class:'p', onclick:function () { PREFILL = {itemId:x.ItemID, qty:x.Suggested}; go('orders'); }}, 'Order')];
     if (x.Action === 'Receive') return [h('button', {class:'p', onclick:function () { run('receive_order', {orderId:x.OrderID}, 'Stock received', function () { go('reorder', true); }); }}, 'Receive into stock')];
     return [];
-  })));
+  }));
 };
 P.reports = async function (v) {
   var r = await call('reports'); if (!r.ok) return note(r.error, 'bad'); var d = r.data;
   var max = d.usage.reduce(function (m, x) { return Math.max(m, x.Quantity); }, 1);
-  v.append(h('div', {class:'card grid'}, h('div', {}, h('div', {class:'mu'}, 'Total purchase spend'), h('div', {class:'stat'}, d.spend.toFixed(2))),
+  v.append(h('div', {class:'card grid statsGrid'}, h('div', {}, h('div', {class:'mu'}, 'Total purchase spend'), h('div', {class:'stat'}, d.spend.toFixed(2))),
     h('div', {}, h('div', {class:'mu'}, 'Issue count'), h('div', {class:'stat'}, d.issueCount))),
-    h('div', {class:'card'}, h('h3', {}, 'Usage by item'), table([['Item','Item'],['Quantity','Units issued'],['Item','Chart', function (_, x) { return h('div', {class:'bar', style:'width:' + Math.round(x.Quantity / max * 100) + '%'}); }]], d.usage)));
+    tableCard('Usage by item', 'usage-report.csv', [['Item','Item'],['Quantity','Units issued'],['Item','Chart', function (_, x) { return h('div', {class:'barWrap'}, h('div', {class:'bar', style:'width:' + Math.round(x.Quantity / max * 100) + '%'})); }]], d.usage));
 };
 P.users = async function (v) {
   v.append(form([

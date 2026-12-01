@@ -140,6 +140,17 @@ tbody tr:hover{background:#f7faff}
           <div id="lerr" class="c-r" role="alert"></div>
         </form>
         <p style="margin-top:12px"><button id="fgBtn" class="link" type="button">Forgot password?</button></p>
+        <div id="cloudBox" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <span id="cloudBadge" class="mu" style="margin:0"></span>
+            <button id="cloudCfgBtn" class="link" type="button" style="font-size:13px">Configure Cloud DB</button>
+          </div>
+          <div id="cloudCfgForm" hidden style="margin-top:10px;display:grid;gap:8px">
+            <label>Google Apps Script Web App URL (/exec)<input id="cloudUrlInp" type="url" maxlength="300" placeholder="https://script.google.com/macros/s/.../exec"></label>
+            <div class="act"><button id="cloudSaveBtn" class="p" type="button">Connect Cloud DB</button><button id="cloudClearBtn" type="button">Use Browser Only</button></div>
+            <div id="cloudMsg" class="mu" style="margin:0"></div>
+          </div>
+        </div>
       </div>
       <div id="keyBox" hidden>
         <p class="warn"><b>Save this Recovery Key now.</b> It is shown only once. You need it if you forget the Admin password. Write it down or take a photo.</p>
@@ -180,19 +191,19 @@ var ME = null, PREFILL = null, NEEDS_SETUP = false, idleT = null, IDLE_MS = 30 *
 var CATS = ['Stationery','Toner','Pantry','Cleaning','Other'], UNITS = ['pcs','box','ream','bottle'];
 var ROLES = ['Admin','StoreManager','Employee','Supplier'];
 var PAGES_DESC = {
-  Admin: 'Dashboard, Items, Stock In, Issue Item, Requests, Supplier Orders, Reorder List, Reports, Users',
-  StoreManager: 'Dashboard, Items, Stock In, Issue Item, Requests, Supplier Orders, Reorder List, Reports',
-  Employee: 'Requests',
-  Supplier: 'Supplier Orders'
+  Admin: 'Dashboard, Items, Stock In, Issue Item, Requests, Supplier Orders, Reorder List, Reports, Messages, Users',
+  StoreManager: 'Dashboard, Items, Stock In, Issue Item, Requests, Supplier Orders, Reorder List, Reports, Messages',
+  Employee: 'Requests, Messages',
+  Supplier: 'Supplier Orders, Messages'
 };
 var MENUS = {
-  Admin: ['dashboard','items','stockin','issue','requests','orders','reorder','reports','users'],
-  StoreManager: ['dashboard','items','stockin','issue','requests','orders','reorder','reports'],
-  Employee: ['requests'], Supplier: ['orders']
+  Admin: ['dashboard','items','stockin','issue','requests','orders','reorder','reports','messages','users'],
+  StoreManager: ['dashboard','items','stockin','issue','requests','orders','reorder','reports','messages'],
+  Employee: ['requests','messages'], Supplier: ['orders','messages']
 };
-var TITLES = {dashboard:'Dashboard',items:'Items',stockin:'Stock In',issue:'Issue Item',requests:'Requests',orders:'Supplier Orders',reorder:'Reorder List',reports:'Reports',users:'Users'};
-var TAGC = {'OK':'g','In stock':'g','Issued':'g','Received':'g','Pending':'a','Placed':'a','Ordered':'a','Low stock':'a','Not ordered':'a','Received, still low':'a',
-  'Shipped':'b','Sent by supplier':'b','Rejected':'r','Delivered':'v','Delivered, not yet in stock':'v'};
+var TITLES = {dashboard:'Dashboard',items:'Items',stockin:'Stock In',issue:'Issue Item',requests:'Requests',orders:'Supplier Orders',reorder:'Reorder List',reports:'Reports',messages:'Messages',users:'Users'};
+var TAGC = {'OK':'g','In stock':'g','Issued':'g','Received':'g','Read':'g','Pending':'a','Placed':'a','Ordered':'a','Low stock':'a','Not ordered':'a','Received, still low':'a',
+  'Shipped':'b','Sent by supplier':'b','Unread':'b','Rejected':'r','Delivered':'v','Delivered, not yet in stock':'v'};
 var $ = function (s) { return document.querySelector(s); };
 
 document.querySelectorAll('img.logo').forEach(function (img) {
@@ -225,10 +236,28 @@ function tag(s) { return h('span', {class:'tag c-' + (TAGC[s] || 'a')}, s); }
 // ---------- Client-side localStorage engine (for static hosting / GitHub Pages) ----------
 var STORAGE_KEY = 'office_inventory_tracker_db_v2';
 var SESSION_KEY = 'office_inventory_tracker_sid_v2';
-try {
-  localStorage.removeItem('office_inventory_tracker_db_v1');
-  localStorage.removeItem('office_inventory_tracker_sid_v1');
-} catch (e) {}
+var CLOUD_URL_KEY = 'office_inventory_cloud_url_v1';
+var DEFAULT_CLOUD_API_URL = '';
+(function syncUrlParamApi() {
+  try {
+    var sp = new URLSearchParams(window.location.search);
+    var apiParam = sp.get('api');
+    if (apiParam && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(apiParam.trim())) {
+      localStorage.setItem(CLOUD_URL_KEY, apiParam.trim());
+    }
+    localStorage.removeItem('office_inventory_tracker_db_v1');
+    localStorage.removeItem('office_inventory_tracker_sid_v1');
+  } catch (e) {}
+})();
+function getCloudUrl() {
+  try { return (localStorage.getItem(CLOUD_URL_KEY) || DEFAULT_CLOUD_API_URL || '').trim(); } catch (e) { return DEFAULT_CLOUD_API_URL; }
+}
+function setCloudUrl(url) {
+  url = String(url || '').trim();
+  if (url) localStorage.setItem(CLOUD_URL_KEY, url);
+  else localStorage.removeItem(CLOUD_URL_KEY);
+  localStorage.removeItem(SESSION_KEY);
+}
 var PBKDF_ROUNDS = 200000;
 var ABS_SEC = 8 * 60 * 60;
 var IDLE_SEC = 30 * 60;
@@ -321,9 +350,17 @@ async function createSeedDb() {
 async function loadDb() {
   var raw = localStorage.getItem(STORAGE_KEY);
   if (raw) {
-    try { return JSON.parse(raw); } catch (e) {}
+    try {
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed.messages)) parsed.messages = [];
+      if (!parsed.seq) parsed.seq = {};
+      if (parsed.seq.messages == null) parsed.seq.messages = 0;
+      return parsed;
+    } catch (e) {}
   }
   var seeded = await createSeedDb();
+  if (!Array.isArray(seeded.messages)) seeded.messages = [];
+  if (!seeded.seq.messages) seeded.seq.messages = 0;
   saveDb(seeded);
   return seeded;
 }
@@ -623,6 +660,79 @@ var ACTIONS = {
       return { spend:Math.round(spend * 100) / 100, issueCount:db.stock_out.length, usage:usage };
     }
   },
+  nl_search: {
+    roles: ['Admin', 'StoreManager'],
+    fn: function (db, u, p) {
+      var query = String(p.query || '').trim();
+      if (!query) fail('Please enter a question to search');
+      return runLocalNlSearch(db, query, nowStr());
+    }
+  },
+  list_recipients: {
+    roles: ROLES,
+    fn: function (db, u) {
+      var out = db.users
+        .filter(function (x) { return x.active === 1 && x.email.toLowerCase() !== u.email.toLowerCase(); })
+        .map(function (x) { return { email:x.email, name:x.name, role:x.role, supplier:x.supplier || '' }; });
+      if (u.role === 'Admin' || u.role === 'StoreManager') {
+        out.unshift({ email:'ALL', name:'All Users (Broadcast)', role:'Broadcast', supplier:'' });
+      }
+      return out;
+    }
+  },
+  list_messages: {
+    roles: ROLES,
+    fn: function (db, u) {
+      var me = u.email.toLowerCase();
+      var rows = (db.messages || []).slice().reverse().map(function (m) {
+        return {
+          MessageID:fmtId('MSG', m.id), Date:m.dt,
+          FromName:m.from_name, FromEmail:m.from_email, FromRole:m.from_role,
+          ToName:m.to_name, ToEmail:m.to_email, ToRole:m.to_role,
+          Subject:m.subject || '', Body:m.body, ReadAt:m.read_at || '', Status:m.read_at ? 'Read' : 'Unread'
+        };
+      });
+      var inbox = rows.filter(function (m) { return (m.ToEmail.toLowerCase() === me || m.ToEmail.toLowerCase() === 'all') && m.FromEmail.toLowerCase() !== me; });
+      var sent = rows.filter(function (m) { return m.FromEmail.toLowerCase() === me; });
+      return { inbox:inbox, sent:sent, unread:inbox.filter(function (m) { return !m.ReadAt; }).length };
+    }
+  },
+  send_message: {
+    roles: ROLES,
+    fn: function (db, u, p) {
+      var toRaw = String(p.toEmail || '').trim();
+      if (!toRaw) fail('Please select a recipient');
+      var subject = String(p.subject || '').trim().slice(0, 100);
+      var body = String(p.body || '').trim();
+      if (!body || body.length > 500) fail('Message must be 1 to 500 characters');
+      var toEmail = toRaw.toLowerCase(), toName = '', toRole = '';
+      if (toEmail === 'all') {
+        if (u.role !== 'Admin' && u.role !== 'StoreManager') fail('Only Admin or StoreManager can broadcast to all users');
+        toEmail = 'ALL'; toName = 'All Users'; toRole = 'Broadcast';
+      } else {
+        var target = db.users.find(function (x) { return x.email.toLowerCase() === toEmail && x.active === 1; });
+        if (!target) fail('Recipient not found');
+        if (target.email.toLowerCase() === u.email.toLowerCase()) fail('Cannot send a message to yourself');
+        toEmail = target.email; toName = target.name; toRole = target.role;
+      }
+      db.seq.messages = (db.seq.messages || 0) + 1;
+      var mid = db.seq.messages;
+      db.messages.push({ id:mid, dt:nowStr(), from_email:u.email, from_name:u.name, from_role:u.role, to_email:toEmail, to_name:toName, to_role:toRole, subject:subject, body:body, read_at:'' });
+      addLog(db, u.email, 'Message sent to ' + toEmail);
+      return fmtId('MSG', mid);
+    }
+  },
+  mark_read: {
+    roles: ROLES,
+    fn: function (db, u, p) {
+      var mid = parseId(p.messageId, 'MSG');
+      var m = (db.messages || []).find(function (x) { return x.id === mid; });
+      if (!m) fail('Message not found');
+      if (m.to_email.toLowerCase() !== u.email.toLowerCase() && m.to_email.toLowerCase() !== 'all') fail('Access denied');
+      if (!m.read_at) m.read_at = nowStr();
+      return true;
+    }
+  },
   list_users: {
     roles: ['Admin'],
     fn: function (db) {
@@ -691,8 +801,124 @@ async function sessionUser(db, th) {
   return u;
 }
 
+function runLocalNlSearch(db, query, nowText) {
+  var q = query.toLowerCase();
+  var ym = nowText.slice(0, 7), today = nowText.slice(0, 10);
+  var prevDate = new Date(today + 'T00:00:00');
+  var prevMonthDate = new Date(prevDate.getFullYear(), prevDate.getMonth() - 1, 1);
+  var lastYm = prevMonthDate.getFullYear() + '-' + String(prevMonthDate.getMonth() + 1).padStart(2, '0');
+  var weekAgo = new Date(prevDate.getTime() - 6 * 86400000).toISOString().slice(0, 10);
+  var periodLabel = 'all time', datePred = function () { return true; };
+  if (/today|aaj/.test(q)) { periodLabel = 'today (' + today + ')'; datePred = function (dt) { return String(dt).slice(0, 10) === today; }; }
+  else if (/last month|pichle mahine|pichlay mahine|guzishta/.test(q)) { periodLabel = 'last month (' + lastYm + ')'; datePred = function (dt) { return String(dt).slice(0, 7) === lastYm; }; }
+  else if (/this week|is hafte|is hafta|haftay/.test(q)) { periodLabel = 'this week'; datePred = function (dt) { return String(dt).slice(0, 10) >= weekAgo; }; }
+  else if (/this month|is mahine|is maah|iss mahine|month|mahine/.test(q)) { periodLabel = 'this month (' + ym + ')'; datePred = function (dt) { return String(dt).slice(0, 7) === ym; }; }
+  var items = db.items.filter(function (i) { return i.active === 1; });
+  var itemById = {}; items.forEach(function (i) { itemById[i.id] = i; });
+  var userById = {}; db.users.forEach(function (u) { userById[u.id] = u; });
+
+  if (/zyada|ziyada|most|top|popular|highest|max|sab se|sabse|used|usage|use hua|istamal|istemal/.test(q)) {
+    var filtered = db.stock_out.filter(function (r) { return datePred(r.dt); });
+    var byItem = {};
+    filtered.forEach(function (r) {
+      if (!byItem[r.item_id]) byItem[r.item_id] = { qty:0, count:0 };
+      byItem[r.item_id].qty += r.qty; byItem[r.item_id].count += 1;
+    });
+    var rows = Object.keys(byItem).map(function (id) {
+      var it = itemById[Number(id)];
+      return { Item:it ? it.name : ('ITM-' + id), Category:it ? it.category : '', UnitsIssued:byItem[id].qty, Issues:byItem[id].count };
+    }).sort(function (a, b) { return b.UnitsIssued - a.UnitsIssued; });
+    if (!rows.length && periodLabel !== 'all time') {
+      var allMap = {};
+      db.stock_out.forEach(function (r) { allMap[r.item_id] = (allMap[r.item_id] || 0) + r.qty; });
+      rows = Object.keys(allMap).map(function (id) {
+        var it = itemById[Number(id)];
+        return { Item:it ? it.name : ('ITM-' + id), Category:it ? it.category : '', UnitsIssued:allMap[id], Issues:'-' };
+      }).sort(function (a, b) { return b.UnitsIssued - a.UnitsIssued; });
+      var topAll = rows[0];
+      return {
+        answer:'No items were issued during ' + periodLabel + '. Overall top used item: ' + (topAll ? (topAll.Item + ' (' + topAll.UnitsIssued + ' units)') : 'None yet') + '.',
+        cols:[['Item','Item'],['Category','Category'],['UnitsIssued','Units issued'],['Issues','Issue count']], rows:rows
+      };
+    }
+    var top = rows[0];
+    return {
+      answer:top ? ('Top used item for ' + periodLabel + ': ' + top.Item + ' (' + top.UnitsIssued + ' units across ' + top.Issues + ' issue(s)).') : ('No items issued for ' + periodLabel + '.'),
+      cols:[['Item','Item'],['Category','Category'],['UnitsIssued','Units issued'],['Issues','Issue count']], rows:rows
+    };
+  }
+  if (/low|kam|short|khatam|reorder|minimum|min level/.test(q)) {
+    var low = items.filter(function (i) { return i.qty <= i.min_level; }).map(function (i) {
+      return { ItemID:fmtId('ITM', i.id), Name:i.name, Quantity:i.qty, MinLevel:i.min_level, Unit:i.unit };
+    });
+    return {
+      answer:low.length ? ('Found ' + low.length + ' low-stock item(s) at or below minimum level.') : 'All active items have healthy stock.',
+      cols:[['ItemID','ID'],['Name','Item'],['Quantity','Stock'],['MinLevel','Minimum'],['Unit','Unit']], rows:low
+    };
+  }
+  if (/spend|kharch|kharcha|cost|money|paisa|paise|amount|budget/.test(q)) {
+    var sin = db.stock_in.filter(function (r) { return datePred(r.dt); });
+    var total = sin.reduce(function (s, r) { return s + r.qty * r.cost; }, 0);
+    return {
+      answer:'Total purchase spend for ' + periodLabel + ': ' + total.toFixed(2) + ' across ' + sin.length + ' stock-in record(s).',
+      cols:[['Date','Date'],['Item','Item'],['Qty','Qty'],['Cost','Unit cost'],['Supplier','Supplier']],
+      rows:sin.slice().reverse().map(function (r) { var it = itemById[r.item_id]; return { Date:r.dt, Item:it ? it.name : '', Qty:r.qty, Cost:r.cost, Supplier:r.supplier }; })
+    };
+  }
+  if (/request|darkhwast|pending|approve/.test(q)) {
+    var reqs = (/pending/.test(q) ? db.requests.filter(function (r) { return r.status === 'Pending'; }) : db.requests).slice().reverse().map(function (r) {
+      var it = itemById[r.item_id], usr = userById[r.user_id];
+      return { RequestID:fmtId('REQ', r.id), Date:r.dt, Employee:usr ? usr.name : '', Item:it ? it.name : '', Quantity:r.qty, Status:r.status };
+    });
+    return { answer:'Found ' + reqs.length + ' matching request(s).', cols:[['RequestID','ID'],['Date','Date'],['Employee','Employee'],['Item','Item'],['Quantity','Qty'],['Status','Status']], rows:reqs };
+  }
+  if (/order|supplier|delivered|shipped|vendor/.test(q)) {
+    var ords = (/open/.test(q) ? db.orders.filter(function (o) { return o.status !== 'Received'; }) : db.orders).slice().reverse().map(function (o) {
+      var it = itemById[o.item_id];
+      return { OrderID:fmtId('ORD', o.id), Date:o.dt, Item:it ? it.name : '', Quantity:o.qty, Supplier:o.supplier, Status:o.status };
+    });
+    return { answer:'Found ' + ords.length + ' supplier order(s).', cols:[['OrderID','Order'],['Date','Date'],['Item','Item'],['Quantity','Qty'],['Supplier','Supplier'],['Status','Status']], rows:ords };
+  }
+  var tokens = q.split(/\s+/).filter(function (t) { return t.length >= 2; });
+  var matchedItems = items.filter(function (i) { var txt = (i.name + ' ' + i.category).toLowerCase(); return tokens.some(function (t) { return txt.indexOf(t) >= 0; }); });
+  if (matchedItems.length) {
+    return {
+      answer:'Found ' + matchedItems.length + ' matching inventory item(s).',
+      cols:[['ItemID','ID'],['Name','Name'],['Category','Category'],['Quantity','Stock'],['MinLevel','Minimum']],
+      rows:matchedItems.map(function (i) { return { ItemID:fmtId('ITM', i.id), Name:i.name, Category:i.category, Quantity:i.qty, MinLevel:i.min_level }; })
+    };
+  }
+  var matchedOut = db.stock_out.filter(function (r) {
+    var it = itemById[r.item_id], txt = ((it ? it.name : '') + ' ' + r.issued_to + ' ' + r.department).toLowerCase();
+    return tokens.some(function (t) { return txt.indexOf(t) >= 0; });
+  }).reverse();
+  return {
+    answer:matchedOut.length ? ('Found ' + matchedOut.length + ' matching issue record(s).') : 'No exact match found. Try asking: "is mahine sab se zyada kya use hua?", "low stock items", "pending requests", or an item name.',
+    cols:[['Date','Date'],['Item','Item'],['Qty','Qty'],['IssuedTo','Issued to'],['Department','Department']],
+    rows:matchedOut.map(function (r) { var it = itemById[r.item_id]; return { Date:r.dt, Item:it ? it.name : '', Qty:r.qty, IssuedTo:r.issued_to, Department:r.department }; })
+  };
+}
+
 async function call(action, p) {
   p = p || {};
+  var cloudUrl = getCloudUrl();
+  if (cloudUrl) {
+    try {
+      var cToken = localStorage.getItem(SESSION_KEY) || '';
+      var res = await fetch(cloudUrl, {
+        method:'POST',
+        headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body:JSON.stringify({ action:action, params:p, token:cToken })
+      });
+      var r = await res.json();
+      if (r.token) localStorage.setItem(SESSION_KEY, r.token);
+      if (r.clearToken) localStorage.removeItem(SESSION_KEY);
+      if (!r.ok && r.error === 'Session expired' && ME) signedOut('Your session expired. Please sign in again.');
+      return r;
+    } catch (e) {
+      return { ok:false, error:'Cannot reach Google Sheets Cloud DB. Check the Web App URL.' };
+    }
+  }
   try {
     var db = await loadDb();
     var token = localStorage.getItem(SESSION_KEY) || '';
@@ -852,7 +1078,32 @@ var P = {};
 P.dashboard = async function (v) {
   var r = await call('dashboard'); if (!r.ok) return note(r.error, 'bad'); var d = r.data;
   var stats = [['Total items', d.totalItems], ['Low stock', d.low], ['Pending requests', d.pending], ['Units issued', d.issued], ['Open supplier orders', d.openOrders]];
+  var sq = h('input', {type:'search', placeholder:'Ask in English or Roman Urdu, e.g. is mahine sab se zyada kya use hua?', maxlength:160, style:'flex:1;min-width:220px'});
+  var sb = h('button', {class:'p', type:'submit'}, 'Ask');
+  var sAns = h('div', {hidden:true, style:'margin-top:12px'});
+  async function askQuery(qText) {
+    sq.value = qText;
+    sb.disabled = true;
+    var sr = await call('nl_search', {query:qText});
+    sb.disabled = false;
+    sAns.hidden = false; sAns.textContent = '';
+    if (!sr.ok) { sAns.append(h('p', {class:'c-r'}, sr.error)); return; }
+    sAns.append(h('p', {style:'font-weight:600;color:var(--navy)'}, sr.data.answer));
+    if (sr.data.rows && sr.data.rows.length) sAns.append(table(sr.data.cols, sr.data.rows));
+  }
+  var sf = h('form', {class:'card'},
+    h('h3', {}, 'Smart Search (Natural Language)'),
+    h('div', {class:'act'}, sq, sb),
+    h('div', {class:'act', style:'margin-top:8px'},
+      ['is mahine sab se zyada kya use hua?', 'low stock items', 'pending requests', 'is mahine kitna kharch hua?', 'open orders'].map(function (exQ) {
+        return h('button', {type:'button', style:'font-size:12px;padding:5px 10px;min-height:32px', onclick:function () { askQuery(exQ); }}, exQ);
+      })
+    ),
+    sAns
+  );
+  sf.addEventListener('submit', function (e) { e.preventDefault(); askQuery(sq.value); });
   v.append(h('div', {class:'card grid statsGrid'}, stats.map(function (s) { return h('div', {}, h('div', {class:'mu'}, s[0]), h('div', {class:'stat'}, s[1])); })),
+    sf,
     h('div', {class:'card'}, h('h3', {}, 'Recent activity'), table([['Time','Time'],['User','User'],['Action','Action']], d.recent)));
 };
 P.items = async function (v) {
@@ -935,6 +1186,42 @@ P.reports = async function (v) {
     h('div', {}, h('div', {class:'mu'}, 'Issue count'), h('div', {class:'stat'}, d.issueCount))),
     tableCard('Usage by item', 'usage-report.csv', [['Item','Item'],['Quantity','Units issued'],['Item','Chart', function (_, x) { return h('div', {class:'barWrap'}, h('div', {class:'bar', style:'width:' + Math.round(x.Quantity / max * 100) + '%'})); }]], d.usage));
 };
+P.messages = async function (v) {
+  var recR = await call('list_recipients'); if (!recR.ok) return note(recR.error, 'bad');
+  var recOpts = [{v:'', t:'Select user...'}].concat(recR.data.map(function (u) {
+    return {v:u.email, t:u.name + ' (' + u.role + (u.supplier ? ' - ' + u.supplier : '') + ')'};
+  }));
+  var fm = form([
+    {name:'toEmail', label:'Send to', options:recOpts},
+    {name:'subject', label:'Subject (optional)', required:false, max:100},
+    {name:'body', label:'Message', max:500}
+  ], 'Send message', function (x) {
+    return run('send_message', x, 'Message sent', function () { go('messages', true); });
+  });
+  v.append(fm);
+  var r = await call('list_messages'); if (!r.ok) return note(r.error, 'bad');
+  refreshMsgBadge(r.data.unread);
+  v.append(
+    tableCard('Inbox (' + r.data.unread + ' unread)', 'inbox-messages.csv',
+      [['MessageID','ID'],['Date','Date'],['FromName','From'],['FromRole','Role'],['Subject','Subject'],['Body','Message'],T('Status','Status')],
+      r.data.inbox,
+      function (m) {
+        var out = [h('button', {class:'p', onclick:function () {
+          var sel = fm.querySelector('select'), inps = fm.querySelectorAll('input');
+          sel.value = m.FromEmail;
+          if (inps[0]) inps[0].value = m.Subject ? ('Re: ' + m.Subject).slice(0, 100) : '';
+          if (inps[1]) inps[1].focus();
+        }}, 'Reply')];
+        if (!m.ReadAt) {
+          out.push(h('button', {onclick:function () { run('mark_read', {messageId:m.MessageID}, 'Marked as read', function () { go('messages', true); }); }}, 'Mark read'));
+        }
+        return out;
+      }),
+    tableCard('Sent messages', 'sent-messages.csv',
+      [['MessageID','ID'],['Date','Date'],['ToName','To'],['ToRole','Role'],['Subject','Subject'],['Body','Message']],
+      r.data.sent)
+  );
+};
 P.users = async function (v) {
   v.append(form([
     {name:'name', label:'Full name'}, {name:'email', label:'Email', type:'email', max:254}, {name:'role', label:'Role', options:opts(ROLES)},
@@ -966,8 +1253,30 @@ P.users = async function (v) {
     };
     rd.readAsText(f);
   });
-  v.append(h('div', {class:'card'}, h('h3', {}, 'Backup'),
-    h('p', {class:'mu'}, 'On GitHub Pages, changes made in this browser are stored locally in browser storage (localStorage). Export a JSON backup anytime or import one to restore.'),
+  var cloudInp = h('input', {type:'url', value:getCloudUrl(), placeholder:'https://script.google.com/macros/s/.../exec', style:'flex:1;min-width:220px'});
+  v.append(
+    h('div', {class:'card'}, h('h3', {}, 'Shared Cloud Database (Google Sheets Sync)'),
+      h('p', {class:'mu'}, getCloudUrl() ? 'Connected to your shared Google Sheets database. All devices using this link share the exact same live data.' : 'Currently in browser-local mode. Paste your deployed Google Apps Script Web App URL (/exec) below so all laptops and phones share live data.'),
+      h('div', {class:'act'},
+        cloudInp,
+        h('button', {class:'p', onclick:async function () {
+          var u = cloudInp.value.trim();
+          if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)) return note('Please enter a valid Apps Script Web App URL ending in /exec', 'bad');
+          setCloudUrl(u);
+          note('Cloud DB connected! Please sign in again so this device syncs with Google Sheets.', 'ok');
+          setTimeout(function () { signedOut('Cloud DB connected. Sign in to load shared data.'); }, 900);
+        }}, 'Save & Connect'),
+        h('button', {onclick:function () {
+          var u = getCloudUrl() || cloudInp.value.trim();
+          if (!u) return note('Connect a Cloud DB URL first', 'bad');
+          var share = window.location.origin + window.location.pathname + '?api=' + encodeURIComponent(u);
+          if (navigator.clipboard) navigator.clipboard.writeText(share).then(function () { note('Shareable Cloud-connected link copied!', 'ok'); });
+          else window.prompt('Copy this shareable link:', share);
+        }}, 'Copy shareable link'),
+        getCloudUrl() ? h('button', {onclick:function () { setCloudUrl(''); signedOut('Switched to browser-local mode.'); }}, 'Disconnect') : null
+      )),
+    h('div', {class:'card'}, h('h3', {}, 'Backup'),
+    h('p', {class:'mu'}, 'Export a JSON backup anytime or import one to restore local browser storage.'),
     h('div', {class:'act'},
       h('button', {onclick:function () {
         var blob = new Blob([localStorage.getItem(STORAGE_KEY) || '{}'], {type:'application/json'});
@@ -999,12 +1308,23 @@ async function go(page, keepNote) {
   if (!ME || MENUS[ME.role].indexOf(page) < 0) return;
   await P[page](v);
 }
+function refreshMsgBadge(unread) {
+  var b = document.querySelector('#nav button[data-p="messages"]');
+  if (b) b.textContent = unread > 0 ? ('Messages (' + unread + ')') : 'Messages';
+}
+function updateCloudBadge() {
+  var u = getCloudUrl();
+  var b = $('#cloudBadge');
+  if (b) b.textContent = u ? 'Cloud DB: Connected (Google Sheets)' : 'Cloud DB: Browser-only (connect URL to sync devices)';
+  if ($('#cloudUrlInp')) $('#cloudUrlInp').value = u;
+}
 function enterApp(user) {
   ME = user; $('#loginBox').hidden = true; $('#app').hidden = false;
   $('#who').textContent = ME.name + ' (' + ME.role + (ME.supplier ? ', ' + ME.supplier : '') + ')';
   var n = $('#nav'); n.textContent = '';
   MENUS[ME.role].forEach(function (p) { n.append(h('button', {'data-p':p, onclick:function () { go(p); }}, TITLES[p])); });
   resetIdle(); go(MENUS[ME.role][0]);
+  call('list_messages').then(function (r) { if (r.ok) refreshMsgBadge(r.data.unread); });
 }
 function resetIdle() { clearTimeout(idleT); idleT = setTimeout(function () { doLogout('Signed out after 30 minutes of inactivity.'); }, IDLE_MS); }
 ['click','keydown','touchstart'].forEach(function (e) { document.addEventListener(e, function () { if (ME) resetIdle(); }); });
@@ -1015,6 +1335,7 @@ function showLoginMode() {
   $('#lb').textContent = NEEDS_SETUP ? 'Create Admin account' : 'Sign in';
   $('#lsub').textContent = NEEDS_SETUP ? 'First time setup: create the Admin account. Password needs 10+ characters with upper case, lower case and a number.' : 'Sign in with your email.';
   $('#pw').autocomplete = NEEDS_SETUP ? 'new-password' : 'current-password';
+  updateCloudBadge();
 }
 function signedOut(msg) {
   ME = null; PREFILL = null; clearTimeout(idleT); $('#view').textContent = ''; $('#nav').textContent = '';
@@ -1026,6 +1347,28 @@ $('#pwBtn').addEventListener('click', pwForm);
 $('#fgBtn').addEventListener('click', function () { $('#rerr').textContent = ''; showPart('rec'); });
 $('#bkBtn').addEventListener('click', function () { showPart('sign'); });
 $('#keyDone').addEventListener('click', function () { $('#keyText').textContent = ''; NEEDS_SETUP = false; showPart('sign'); showLoginMode(); $('#lerr').textContent = 'Admin created. Please sign in.'; });
+$('#cloudCfgBtn').addEventListener('click', function () { $('#cloudCfgForm').hidden = !$('#cloudCfgForm').hidden; updateCloudBadge(); });
+$('#cloudSaveBtn').addEventListener('click', async function () {
+  var u = $('#cloudUrlInp').value.trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)) { $('#cloudMsg').textContent = 'Invalid URL — must start with https://script.google.com/macros/s/ and end with /exec'; return; }
+  $('#cloudMsg').textContent = 'Testing connection...';
+  try {
+    var res = await fetch(u, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({action:'me', params:{}, token:''}) });
+    var j = await res.json();
+    if (typeof j.ok !== 'boolean') throw new Error('Bad response');
+    setCloudUrl(u);
+    updateCloudBadge();
+    $('#cloudMsg').textContent = 'Connected! Sign in now to sync across all devices.';
+    NEEDS_SETUP = !!j.needsSetup; showLoginMode();
+  } catch (err) {
+    $('#cloudMsg').textContent = 'Connection failed. Make sure Apps Script is deployed as Web App -> Anyone.';
+  }
+});
+$('#cloudClearBtn').addEventListener('click', async function () {
+  setCloudUrl('');
+  $('#cloudMsg').textContent = 'Switched to browser-only mode.';
+  var r = await call('me'); NEEDS_SETUP = !!r.needsSetup; showLoginMode();
+});
 $('#lf').addEventListener('submit', async function (e) {
   e.preventDefault();
   var b = $('#lb'); b.disabled = true; $('#lerr').textContent = '';

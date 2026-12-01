@@ -33,10 +33,10 @@ UNITS = ["pcs", "box", "ream", "bottle"]
 ROLES = ["Admin", "StoreManager", "Employee", "Supplier"]
 AM = ("Admin", "StoreManager")
 PAGES = {
-    "Admin": "Dashboard, Items, Stock In, Issue Item, Requests, Supplier Orders, Reorder List, Reports, Users",
-    "StoreManager": "Dashboard, Items, Stock In, Issue Item, Requests, Supplier Orders, Reorder List, Reports",
-    "Employee": "Requests",
-    "Supplier": "Supplier Orders",
+    "Admin": "Dashboard, Items, Stock In, Issue Item, Requests, Supplier Orders, Reorder List, Reports, Messages, Users",
+    "StoreManager": "Dashboard, Items, Stock In, Issue Item, Requests, Supplier Orders, Reorder List, Reports, Messages",
+    "Employee": "Requests, Messages",
+    "Supplier": "Supplier Orders, Messages",
 }
 
 # ---------- Database ----------
@@ -61,6 +61,10 @@ CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY AUTOINCREMENT, dt TEXT 
   item_id INTEGER NOT NULL REFERENCES items(id), qty INTEGER NOT NULL, supplier TEXT NOT NULL,
   price REAL, status TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, usr TEXT NOT NULL, action TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, dt TEXT NOT NULL,
+  from_email TEXT NOT NULL, from_name TEXT NOT NULL, from_role TEXT NOT NULL,
+  to_email TEXT NOT NULL, to_name TEXT NOT NULL, to_role TEXT NOT NULL,
+  subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, read_at TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created REAL NOT NULL, last_seen REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS lockout(k TEXT PRIMARY KEY, fails INTEGER NOT NULL, until REAL NOT NULL);
@@ -485,6 +489,164 @@ def reports(u, p, c):
     usage = [{"Item": r["name"], "Quantity": r["total"]} for r in q(
         "SELECT i.name, SUM(o.qty) AS total FROM stock_out o JOIN items i ON i.id=o.item_id GROUP BY o.item_id ORDER BY total DESC")]
     return {"spend": round(spend, 2), "issueCount": q1("SELECT COUNT(*) FROM stock_out")[0], "usage": usage}
+
+
+@action(*AM)
+def nl_search(u, p, c):
+    query = str(p.get("query") or "").strip()
+    if not query:
+        fail("Please enter a question to search")
+    ql = query.lower()
+    now = datetime.now()
+    ym = now.strftime("%Y-%m")
+    today = now.strftime("%Y-%m-%d")
+    first_of_month = now.replace(day=1)
+    prev_month_end = first_of_month.toordinal() - 1
+    last_ym = datetime.fromordinal(prev_month_end).strftime("%Y-%m")
+    week_ago = datetime.fromordinal(now.toordinal() - 6).strftime("%Y-%m-%d")
+
+    period_label, where_dt, args = "all time", "1=1", ()
+    if re.search(r"today|aaj", ql):
+        period_label, where_dt, args = "today (%s)" % today, "substr(dt,1,10)=?", (today,)
+    elif re.search(r"last month|pichle mahine|pichlay mahine|guzishta", ql):
+        period_label, where_dt, args = "last month (%s)" % last_ym, "substr(dt,1,7)=?", (last_ym,)
+    elif re.search(r"this week|is hafte|is hafta|haftay", ql):
+        period_label, where_dt, args = "this week", "substr(dt,1,10)>=?", (week_ago,)
+    elif re.search(r"this month|is mahine|is maah|iss mahine|month|mahine", ql):
+        period_label, where_dt, args = "this month (%s)" % ym, "substr(dt,1,7)=?", (ym,)
+
+    if re.search(r"zyada|ziyada|most|top|popular|highest|max|sab se|sabse|used|usage|use hua|istamal|istemal", ql):
+        rows = [
+            {"Item": r["name"], "Category": r["category"], "UnitsIssued": r["total"], "Issues": r["cnt"]}
+            for r in q(
+                "SELECT i.name, i.category, SUM(o.qty) AS total, COUNT(*) AS cnt "
+                "FROM stock_out o JOIN items i ON i.id=o.item_id WHERE " + where_dt +
+                " GROUP BY o.item_id ORDER BY total DESC", *args
+            )
+        ]
+        if not rows and period_label != "all time":
+            rows = [
+                {"Item": r["name"], "Category": r["category"], "UnitsIssued": r["total"], "Issues": r["cnt"]}
+                for r in q(
+                    "SELECT i.name, i.category, SUM(o.qty) AS total, COUNT(*) AS cnt "
+                    "FROM stock_out o JOIN items i ON i.id=o.item_id GROUP BY o.item_id ORDER BY total DESC"
+                )
+            ]
+            top_all = rows[0] if rows else None
+            msg = ("No items were issued during %s. Overall top used item: %s."
+                   % (period_label, "%s (%d units)" % (top_all["Item"], top_all["UnitsIssued"]) if top_all else "None yet"))
+        else:
+            top = rows[0] if rows else None
+            msg = ("Top used item for %s: %s (%d units across %d issue(s))."
+                   % (period_label, top["Item"], top["UnitsIssued"], top["Issues"]) if top
+                   else "No items issued for %s." % period_label)
+        return {"answer": msg, "cols": [["Item", "Item"], ["Category", "Category"], ["UnitsIssued", "Units issued"], ["Issues", "Issue count"]], "rows": rows}
+
+    if re.search(r"low|kam|short|khatam|reorder|minimum|min level", ql):
+        rows = [{"ItemID": fmt_id("ITM", r["id"]), "Name": r["name"], "Quantity": r["qty"], "MinLevel": r["min_level"], "Unit": r["unit"]}
+                for r in q("SELECT * FROM items WHERE active=1 AND qty<=min_level ORDER BY id")]
+        msg = "Found %d low-stock item(s) at or below minimum level." % len(rows) if rows else "All active items have healthy stock."
+        return {"answer": msg, "cols": [["ItemID", "ID"], ["Name", "Item"], ["Quantity", "Stock"], ["MinLevel", "Minimum"], ["Unit", "Unit"]], "rows": rows}
+
+    if re.search(r"spend|kharch|kharcha|cost|money|paisa|paise|amount|budget", ql):
+        sin = q("SELECT s.dt, i.name AS item, s.qty, s.cost, s.supplier FROM stock_in s JOIN items i ON i.id=s.item_id WHERE " + where_dt + " ORDER BY s.id DESC", *args)
+        total = sum(r["qty"] * r["cost"] for r in sin)
+        rows = [{"Date": r["dt"], "Item": r["item"], "Qty": r["qty"], "Cost": r["cost"], "Supplier": r["supplier"]} for r in sin]
+        return {"answer": "Total purchase spend for %s: %.2f across %d stock-in record(s)." % (period_label, total, len(rows)),
+                "cols": [["Date", "Date"], ["Item", "Item"], ["Qty", "Qty"], ["Cost", "Unit cost"], ["Supplier", "Supplier"]], "rows": rows}
+
+    if re.search(r"request|darkhwast|pending|approve", ql):
+        cond = "WHERE r.status='Pending'" if "pending" in ql else ""
+        rows = [{"RequestID": fmt_id("REQ", r["id"]), "Date": r["dt"], "Employee": r["uname"], "Item": r["iname"], "Quantity": r["qty"], "Status": r["status"]}
+                for r in q("SELECT r.*, i.name AS iname, x.name AS uname FROM requests r JOIN items i ON i.id=r.item_id JOIN users x ON x.id=r.user_id " + cond + " ORDER BY r.id DESC")]
+        return {"answer": "Found %d matching request(s)." % len(rows),
+                "cols": [["RequestID", "ID"], ["Date", "Date"], ["Employee", "Employee"], ["Item", "Item"], ["Quantity", "Qty"], ["Status", "Status"]], "rows": rows}
+
+    if re.search(r"order|supplier|delivered|shipped|vendor", ql):
+        cond = "WHERE o.status<>'Received'" if "open" in ql else ""
+        rows = [{"OrderID": fmt_id("ORD", o["id"]), "Date": o["dt"], "Item": o["iname"], "Quantity": o["qty"], "Supplier": o["supplier"], "Status": o["status"]}
+                for o in q("SELECT o.*, i.name AS iname FROM orders o JOIN items i ON i.id=o.item_id " + cond + " ORDER BY o.id DESC")]
+        return {"answer": "Found %d supplier order(s)." % len(rows),
+                "cols": [["OrderID", "Order"], ["Date", "Date"], ["Item", "Item"], ["Quantity", "Qty"], ["Supplier", "Supplier"], ["Status", "Status"]], "rows": rows}
+
+    tokens = [t for t in re.split(r"\s+", ql) if len(t) >= 2]
+    items_all = q("SELECT * FROM items WHERE active=1 ORDER BY id")
+    matched_items = [i for i in items_all if any(t in (i["name"] + " " + i["category"]).lower() for t in tokens)]
+    if matched_items:
+        rows = [{"ItemID": fmt_id("ITM", i["id"]), "Name": i["name"], "Category": i["category"], "Quantity": i["qty"], "MinLevel": i["min_level"]} for i in matched_items]
+        return {"answer": "Found %d matching inventory item(s)." % len(rows),
+                "cols": [["ItemID", "ID"], ["Name", "Name"], ["Category", "Category"], ["Quantity", "Stock"], ["MinLevel", "Minimum"]], "rows": rows}
+
+    out_all = q("SELECT o.*, i.name AS iname FROM stock_out o JOIN items i ON i.id=o.item_id ORDER BY o.id DESC")
+    matched_out = [r for r in out_all if any(t in (r["iname"] + " " + r["issued_to"] + " " + r["department"]).lower() for t in tokens)]
+    rows = [{"Date": r["dt"], "Item": r["iname"], "Qty": r["qty"], "IssuedTo": r["issued_to"], "Department": r["department"]} for r in matched_out]
+    msg = ("Found %d matching issue record(s)." % len(rows)) if rows else 'No exact match found. Try asking: "is mahine sab se zyada kya use hua?", "low stock items", "pending requests", or an item name.'
+    return {"answer": msg, "cols": [["Date", "Date"], ["Item", "Item"], ["Qty", "Qty"], ["IssuedTo", "Issued to"], ["Department", "Department"]], "rows": rows}
+
+
+@action(*ROLES)
+def list_recipients(u, p, c):
+    out = [{"email": r["email"], "name": r["name"], "role": r["role"], "supplier": r["supplier"]}
+           for r in q("SELECT email, name, role, supplier FROM users WHERE active=1 AND lower(email)<>lower(?) ORDER BY name", u["email"])]
+    if u["role"] in AM:
+        out.insert(0, {"email": "ALL", "name": "All Users (Broadcast)", "role": "Broadcast", "supplier": ""})
+    return out
+
+
+@action(*ROLES)
+def list_messages(u, p, c):
+    me = u["email"].lower()
+    rows = [
+        {"MessageID": fmt_id("MSG", r["id"]), "Date": r["dt"],
+         "FromName": r["from_name"], "FromEmail": r["from_email"], "FromRole": r["from_role"],
+         "ToName": r["to_name"], "ToEmail": r["to_email"], "ToRole": r["to_role"],
+         "Subject": r["subject"], "Body": r["body"], "ReadAt": r["read_at"],
+         "Status": "Read" if r["read_at"] else "Unread"}
+        for r in q("SELECT * FROM messages ORDER BY id DESC LIMIT 200")
+    ]
+    inbox = [m for m in rows if m["ToEmail"].lower() in (me, "all") and m["FromEmail"].lower() != me]
+    sent = [m for m in rows if m["FromEmail"].lower() == me]
+    unread = sum(1 for m in inbox if not m["ReadAt"])
+    return {"inbox": inbox, "sent": sent, "unread": unread}
+
+
+@action(*ROLES)
+def send_message(u, p, c):
+    to_raw = str(p.get("toEmail") or "").strip()
+    if not to_raw:
+        fail("Please select a recipient")
+    subject = str(p.get("subject") or "").strip()[:100]
+    body = str(p.get("body") or "").strip()
+    if not body or len(body) > 500:
+        fail("Message must be 1 to 500 characters")
+    if to_raw.lower() == "all":
+        if u["role"] not in AM:
+            fail("Only Admin or StoreManager can broadcast to all users")
+        to_email, to_name, to_role = "ALL", "All Users", "Broadcast"
+    else:
+        target = q1("SELECT * FROM users WHERE lower(email)=lower(?) AND active=1", to_raw)
+        if not target:
+            fail("Recipient not found")
+        if target["email"].lower() == u["email"].lower():
+            fail("Cannot send a message to yourself")
+        to_email, to_name, to_role = target["email"], target["name"], target["role"]
+    mid = ex("INSERT INTO messages(dt,from_email,from_name,from_role,to_email,to_name,to_role,subject,body,read_at) VALUES(?,?,?,?,?,?,?,?,?,'')",
+             now_str(), u["email"], u["name"], u["role"], to_email, to_name, to_role, subject, body).lastrowid
+    log(u["email"], "Message sent to " + to_email)
+    return fmt_id("MSG", mid)
+
+
+@action(*ROLES)
+def mark_read(u, p, c):
+    mid = parse_id(p.get("messageId"), "MSG")
+    m = q1("SELECT * FROM messages WHERE id=?", mid)
+    if not m:
+        fail("Message not found")
+    if m["to_email"].lower() not in (u["email"].lower(), "all"):
+        fail("Access denied")
+    if not m["read_at"]:
+        ex("UPDATE messages SET read_at=? WHERE id=?", now_str(), mid)
+    return True
 
 
 @action("Admin")
@@ -948,13 +1110,13 @@ var ME = null, PREFILL = null, NEEDS_SETUP = false, idleT = null, IDLE_MS = 30 *
 var CATS = ['Stationery','Toner','Pantry','Cleaning','Other'], UNITS = ['pcs','box','ream','bottle'];
 var ROLES = ['Admin','StoreManager','Employee','Supplier'];
 var MENUS = {
-  Admin: ['dashboard','items','stockin','issue','requests','orders','reorder','reports','users'],
-  StoreManager: ['dashboard','items','stockin','issue','requests','orders','reorder','reports'],
-  Employee: ['requests'], Supplier: ['orders']
+  Admin: ['dashboard','items','stockin','issue','requests','orders','reorder','reports','messages','users'],
+  StoreManager: ['dashboard','items','stockin','issue','requests','orders','reorder','reports','messages'],
+  Employee: ['requests','messages'], Supplier: ['orders','messages']
 };
-var TITLES = {dashboard:'Dashboard',items:'Items',stockin:'Stock In',issue:'Issue Item',requests:'Requests',orders:'Supplier Orders',reorder:'Reorder List',reports:'Reports',users:'Users'};
-var TAGC = {'OK':'g','In stock':'g','Issued':'g','Received':'g','Pending':'a','Placed':'a','Ordered':'a','Low stock':'a','Not ordered':'a','Received, still low':'a',
-  'Shipped':'b','Sent by supplier':'b','Rejected':'r','Delivered':'v','Delivered, not yet in stock':'v'};
+var TITLES = {dashboard:'Dashboard',items:'Items',stockin:'Stock In',issue:'Issue Item',requests:'Requests',orders:'Supplier Orders',reorder:'Reorder List',reports:'Reports',messages:'Messages',users:'Users'};
+var TAGC = {'OK':'g','In stock':'g','Issued':'g','Received':'g','Read':'g','Pending':'a','Placed':'a','Ordered':'a','Low stock':'a','Not ordered':'a','Received, still low':'a',
+  'Shipped':'b','Sent by supplier':'b','Unread':'b','Rejected':'r','Delivered':'v','Delivered, not yet in stock':'v'};
 var $ = function (s) { return document.querySelector(s); };
 
 // If the logo cannot load, a file named logo.png next to server.py is used; otherwise it is hidden.
@@ -1057,7 +1219,32 @@ var P = {};
 P.dashboard = async function (v) {
   var r = await call('dashboard'); if (!r.ok) return note(r.error, 'bad'); var d = r.data;
   var stats = [['Total items', d.totalItems], ['Low stock', d.low], ['Pending requests', d.pending], ['Units issued', d.issued], ['Open supplier orders', d.openOrders]];
+  var sq = h('input', {type:'search', placeholder:'Ask in English or Roman Urdu, e.g. is mahine sab se zyada kya use hua?', maxlength:160, style:'flex:1;min-width:220px'});
+  var sb = h('button', {class:'p', type:'submit'}, 'Ask');
+  var sAns = h('div', {hidden:true, style:'margin-top:12px'});
+  async function askQuery(qText) {
+    sq.value = qText;
+    sb.disabled = true;
+    var sr = await call('nl_search', {query:qText});
+    sb.disabled = false;
+    sAns.hidden = false; sAns.textContent = '';
+    if (!sr.ok) { sAns.append(h('p', {class:'c-r'}, sr.error)); return; }
+    sAns.append(h('p', {style:'font-weight:600;color:var(--navy)'}, sr.data.answer));
+    if (sr.data.rows && sr.data.rows.length) sAns.append(table(sr.data.cols, sr.data.rows));
+  }
+  var sf = h('form', {class:'card'},
+    h('h3', {}, 'Smart Search (Natural Language)'),
+    h('div', {class:'act'}, sq, sb),
+    h('div', {class:'act', style:'margin-top:8px'},
+      ['is mahine sab se zyada kya use hua?', 'low stock items', 'pending requests', 'is mahine kitna kharch hua?', 'open orders'].map(function (exQ) {
+        return h('button', {type:'button', style:'font-size:12px;padding:5px 10px;min-height:32px', onclick:function () { askQuery(exQ); }}, exQ);
+      })
+    ),
+    sAns
+  );
+  sf.addEventListener('submit', function (e) { e.preventDefault(); askQuery(sq.value); });
   v.append(h('div', {class:'card grid statsGrid'}, stats.map(function (s) { return h('div', {}, h('div', {class:'mu'}, s[0]), h('div', {class:'stat'}, s[1])); })),
+    sf,
     h('div', {class:'card'}, h('h3', {}, 'Recent activity'), table([['Time','Time'],['User','User'],['Action','Action']], d.recent)));
 };
 P.items = async function (v) {
@@ -1140,6 +1327,42 @@ P.reports = async function (v) {
     h('div', {}, h('div', {class:'mu'}, 'Issue count'), h('div', {class:'stat'}, d.issueCount))),
     tableCard('Usage by item', 'usage-report.csv', [['Item','Item'],['Quantity','Units issued'],['Item','Chart', function (_, x) { return h('div', {class:'barWrap'}, h('div', {class:'bar', style:'width:' + Math.round(x.Quantity / max * 100) + '%'})); }]], d.usage));
 };
+P.messages = async function (v) {
+  var recR = await call('list_recipients'); if (!recR.ok) return note(recR.error, 'bad');
+  var recOpts = [{v:'', t:'Select user...'}].concat(recR.data.map(function (u) {
+    return {v:u.email, t:u.name + ' (' + u.role + (u.supplier ? ' - ' + u.supplier : '') + ')'};
+  }));
+  var fm = form([
+    {name:'toEmail', label:'Send to', options:recOpts},
+    {name:'subject', label:'Subject (optional)', required:false, max:100},
+    {name:'body', label:'Message', max:500}
+  ], 'Send message', function (x) {
+    return run('send_message', x, 'Message sent', function () { go('messages', true); });
+  });
+  v.append(fm);
+  var r = await call('list_messages'); if (!r.ok) return note(r.error, 'bad');
+  refreshMsgBadge(r.data.unread);
+  v.append(
+    tableCard('Inbox (' + r.data.unread + ' unread)', 'inbox-messages.csv',
+      [['MessageID','ID'],['Date','Date'],['FromName','From'],['FromRole','Role'],['Subject','Subject'],['Body','Message'],T('Status','Status')],
+      r.data.inbox,
+      function (m) {
+        var out = [h('button', {class:'p', onclick:function () {
+          var sel = fm.querySelector('select'), inps = fm.querySelectorAll('input');
+          sel.value = m.FromEmail;
+          if (inps[0]) inps[0].value = m.Subject ? ('Re: ' + m.Subject).slice(0, 100) : '';
+          if (inps[1]) inps[1].focus();
+        }}, 'Reply')];
+        if (!m.ReadAt) {
+          out.push(h('button', {onclick:function () { run('mark_read', {messageId:m.MessageID}, 'Marked as read', function () { go('messages', true); }); }}, 'Mark read'));
+        }
+        return out;
+      }),
+    tableCard('Sent messages', 'sent-messages.csv',
+      [['MessageID','ID'],['Date','Date'],['ToName','To'],['ToRole','Role'],['Subject','Subject'],['Body','Message']],
+      r.data.sent)
+  );
+};
 P.users = async function (v) {
   v.append(form([
     {name:'name', label:'Full name'}, {name:'email', label:'Email', type:'email', max:254}, {name:'role', label:'Role', options:opts(ROLES)},
@@ -1179,12 +1402,17 @@ async function go(page, keepNote) {
   if (!ME || MENUS[ME.role].indexOf(page) < 0) return;
   await P[page](v);
 }
+function refreshMsgBadge(unread) {
+  var b = document.querySelector('#nav button[data-p="messages"]');
+  if (b) b.textContent = unread > 0 ? ('Messages (' + unread + ')') : 'Messages';
+}
 function enterApp(user) {
   ME = user; $('#loginBox').hidden = true; $('#app').hidden = false;
   $('#who').textContent = ME.name + ' (' + ME.role + (ME.supplier ? ', ' + ME.supplier : '') + ')';
   var n = $('#nav'); n.textContent = '';
   MENUS[ME.role].forEach(function (p) { n.append(h('button', {'data-p':p, onclick:function () { go(p); }}, TITLES[p])); });
   resetIdle(); go(MENUS[ME.role][0]);
+  call('list_messages').then(function (r) { if (r.ok) refreshMsgBadge(r.data.unread); });
 }
 function resetIdle() { clearTimeout(idleT); idleT = setTimeout(function () { doLogout('Signed out after 30 minutes of inactivity.'); }, IDLE_MS); }
 ['click','keydown','touchstart'].forEach(function (e) { document.addEventListener(e, function () { if (ME) resetIdle(); }); });
